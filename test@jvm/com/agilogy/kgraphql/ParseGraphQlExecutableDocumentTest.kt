@@ -26,6 +26,7 @@ import com.agilogy.kgraphql.syntax.variable
 import com.agilogy.kgraphql.syntax.withAlias
 import me.alllex.parsus.parser.ParseError
 import org.junit.jupiter.api.Assertions.assertEquals
+import kotlin.math.exp
 import kotlin.test.Test
 import kotlin.test.fail
 
@@ -430,8 +431,79 @@ class ParseGraphQlExecutableDocumentTest {
         )
     }
 
+    private val tripleQuote = "\"\"\""
+
+    @Test
+    // 3.2 Descriptions
+    fun example36() {
+        val doc = """
+            $tripleQuote
+            A simple GraphQL schema which is well described.
+            $tripleQuote
+            schema {
+              query: Query
+            }
+
+            $tripleQuote
+            Root type for all your query operations.
+            $tripleQuote
+            type Query {
+              $tripleQuote
+              Translates a string from a given language into a different language.
+              $tripleQuote
+              translate(
+                "The original language that `text` is provided in."
+                fromLanguage: Language
+
+                "The translated language to be returned."
+                toLanguage: Language
+
+                "The text to be translated."
+                text: String
+              ): String
+            }
+
+            $tripleQuote
+            The set of languages supported by `translate`.
+            $tripleQuote
+            enum Language { "English" EN "French" FR "Chinese" CH }
+        """.trimIndent()
+        val res = parseGraphQlDocument(doc).getOrFail()
+        val expected = listOf(
+            SchemaDefinition(
+                "A simple GraphQL schema which is well described.",
+                rootOperationTypeDefinitions = listOf(RootOperationTypeDefinition(OperationType.QUERY, "Query".type))
+            ),
+            "Query".type("Root type for all your query operations.")(
+                "translate".fieldDefinition(
+                    "String".type,
+                    "Translates a string from a given language into a different language."
+                )(
+                    "fromLanguage".argument(
+                        "Language".type,
+                        description = "The original language that `text` is provided in."
+                    ),
+                    "toLanguage".argument(
+                        "Language".type,
+                        description = "The translated language to be returned."
+                    ),
+                    "text".argument("String".type, description = "The text to be translated.")
+                )
+            ),
+            EnumTypeDefinition(
+                "The set of languages supported by `translate`.", Name("Language"), enumValues = listOf(
+                    EnumValueDefinition("English", Name("EN")),
+                    EnumValueDefinition("French", Name("FR")),
+                    EnumValueDefinition("Chinese", Name("CH")),
+                )
+            )
+        )
+        assertEquals(expected, res)
+    }
+
     private fun <A> Either<ParseError, A>.getOrFail() = getOrElse {
         fail("Failed to parse document at ${it.offset}: $it")
     }
 
 }
+

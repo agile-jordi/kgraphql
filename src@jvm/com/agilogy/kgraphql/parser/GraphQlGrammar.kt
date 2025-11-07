@@ -7,7 +7,9 @@ import com.agilogy.kgraphql.Definition
 import com.agilogy.kgraphql.Directive
 import com.agilogy.kgraphql.Directives
 import com.agilogy.kgraphql.Document
+import com.agilogy.kgraphql.EnumTypeDefinition
 import com.agilogy.kgraphql.EnumValue
+import com.agilogy.kgraphql.EnumValueDefinition
 import com.agilogy.kgraphql.ExecutableDefinition
 import com.agilogy.kgraphql.ExecutableDirectiveLocation
 import com.agilogy.kgraphql.ExecutableDocument
@@ -46,6 +48,7 @@ import com.agilogy.kgraphql.Value
 import com.agilogy.kgraphql.Variable
 import com.agilogy.kgraphql.VariableDefinition
 import com.agilogy.kgraphql.parser.StringParser.string
+import com.agilogy.kgraphql.parser.ref
 import me.alllex.parsus.parser.Grammar
 import me.alllex.parsus.parser.Parser
 import me.alllex.parsus.parser.map
@@ -299,10 +302,10 @@ object GraphQlGrammar : Grammar<ExecutableDocument>() {
 
     private val typeDefinition: Parser<TypeDefinition> by ::scalarTypeDefinition or
 //            or ::scalarTypeDefinition
-            ::objectTypeDefinition
+            ::objectTypeDefinition or
 //            or ::interfaceTypeDefinition
 //            or ::unionTypeDefinition
-//            or ::enumTypeDefinition
+            ::enumTypeDefinition
 //            or ::inputObjectTypeDefinition
 
     // 3.4.3 Type Extensions
@@ -346,6 +349,18 @@ object GraphQlGrammar : Grammar<ExecutableDocument>() {
 
     private val inputValueDefinition by description.opt * name * -colon * ::type.ref * defaultValue.opt * directives map { (description, name, type, defaultValue, directives) ->
         InputValueDefinition(description, name, type, defaultValue, directives)
+    }
+
+    // 3.9 Enums
+
+    private val enumTypeDefinition by description.opt * -literalToken("enum") * name * directives * ::enumValuesDefinition.opt map { (description, name, directives, values) ->
+        EnumTypeDefinition(description, name, directives, values ?: emptyList())
+    }
+
+    private val enumValuesDefinition by -lbrace * ::enumValueDefinition.oneOrMore * -rbrace
+
+    private val enumValueDefinition by description.opt * enumValue * ::directives.ref map { (description, values, directives) ->
+        EnumValueDefinition(description, values.name, directives)
     }
 
     // 3.13 Directives

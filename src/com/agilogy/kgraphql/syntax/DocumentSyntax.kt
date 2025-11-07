@@ -224,7 +224,8 @@ fun FieldDefinition.directives(vararg directives: Directive): FieldDefinition {
     return copy(directives = directives.toList())
 }
 
-fun String.argument(type: Type, default: Value? = null) = InputValueDefinition(null, Name(this), type, default)
+fun String.argument(type: Type, default: Value? = null, description: String? = null) =
+    InputValueDefinition(description, Name(this), type, default)
 
 infix fun InputValueDefinition.default(value: Value): InputValueDefinition {
     require(this.defaultValue == null) { "Input value already has a default value" }
