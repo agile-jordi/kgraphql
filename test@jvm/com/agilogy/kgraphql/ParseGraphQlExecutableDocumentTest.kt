@@ -322,6 +322,14 @@ class ParseGraphQlExecutableDocumentTest {
     }
 
     @Test
+    // 2.9.5 Null Value https://spec.graphql.org/October2021/#example-1c7eb
+    fun example29() {
+        val doc = """{ field(arg: null) field }"""
+        val res = parseGraphQlExecutableDocument(doc).getOrFail()
+        assertEquals(listOf(query("field"("arg" to null.value), "field".field)), res)
+    }
+
+    @Test
     // 2.10 Variables
     // https://spec.graphql.org/October2021/#example-7f690
     fun testExample32() {
