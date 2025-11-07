@@ -100,7 +100,7 @@ data class StringValue(val value: String) : Value
 
 data class BooleanValue(val value: Boolean) : Value
 
-object NullValue : Value
+data object NullValue : Value
 
 data class EnumValue(val name: Name) : Value
 

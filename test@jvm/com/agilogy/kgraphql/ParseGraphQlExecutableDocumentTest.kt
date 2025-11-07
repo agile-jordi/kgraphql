@@ -2,6 +2,7 @@ package com.agilogy.kgraphql
 
 import arrow.core.Either
 import arrow.core.getOrElse
+import com.agilogy.kgraphql.parser.parseGraphQlExecutableDocument
 import com.agilogy.kgraphql.syntax.*
 import kotlin.test.Test
 import kotlin.test.fail
@@ -237,7 +238,7 @@ class ParseGraphQlExecutableDocumentTest {
     }
 
     @Test
-    // 2.8.2 Inline Fragments
+    // 2.8.2 Inline Fragments https://spec.graphql.org/October2021/#example-10b94
     fun testExample23() {
         val doc =
             """
@@ -266,7 +267,7 @@ class ParseGraphQlExecutableDocumentTest {
     }
 
     @Test
-    // 2.8.2 Inline Fragments
+    // 2.8.2 Inline Fragments https://spec.graphql.org/October2021/#example-77377
     fun testExample24() {
         val doc =
             $$"""
@@ -299,6 +300,28 @@ class ParseGraphQlExecutableDocumentTest {
     }
 
     @Test
+    // 2.9.4 String Value https://spec.graphql.org/October2021/#example-fe73f
+    fun testExample25() {
+        val doc1 =
+            """
+            mutation {
+              sendEmail(message: ""${'"'}
+                Hello,
+                  World!
+
+                Yours,
+                  GraphQL.
+              ""${'"'})
+            }
+            """
+                .trimIndent()
+        val doc2 = """mutation { sendEmail(message: "Hello,\n  World!\n\nYours,\n  GraphQL.") }"""
+        val res1 = parseGraphQlExecutableDocument(doc1).getOrFail()
+        val res2 = parseGraphQlExecutableDocument(doc2).getOrFail()
+        assertEquals(res2, res1)
+    }
+
+    @Test
     // 2.10 Variables
     // https://spec.graphql.org/October2021/#example-7f690
     fun testExample32() {
@@ -324,7 +347,7 @@ class ParseGraphQlExecutableDocumentTest {
         )
     }
 
-    private fun Either<ParseError, ExecutableDocument>.getOrFail() = getOrElse {
+    private fun <A> Either<ParseError, A>.getOrFail() = getOrElse {
         fail("Failed to parse document at ${it.offset}: $it")
     }
 }
