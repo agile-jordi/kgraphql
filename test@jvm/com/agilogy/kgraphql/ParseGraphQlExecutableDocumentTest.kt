@@ -1,0 +1,330 @@
+package com.agilogy.kgraphql
+
+import arrow.core.Either
+import arrow.core.getOrElse
+import com.agilogy.kgraphql.syntax.*
+import kotlin.test.Test
+import kotlin.test.fail
+import me.alllex.parsus.parser.ParseError
+import org.junit.jupiter.api.Assertions.assertEquals
+
+class ParseGraphQlExecutableDocumentTest {
+
+    @Test
+    // 2.3 Operations
+    fun testExample5() {
+        val doc = """mutation { likeStory(storyID: 12345) { story { likeCount } } } """.trimIndent()
+        val res = parseGraphQlExecutableDocument(doc).getOrFail()
+        assertEquals(
+            listOf(mutation("likeStory"("storyID" to 12345.value)("story"("likeCount".field)))),
+            res,
+        )
+    }
+
+    @Test
+    // 2.3 Operations - Query shorthand
+    fun testExample6() {
+        val doc = """ { field } """.trimIndent()
+        val res = parseGraphQlExecutableDocument(doc).getOrFail()
+        assertEquals(listOf(query("field".field)), res)
+    }
+
+    @Test
+    // 2.4 Selection Sets
+    fun testExample7() {
+        val doc = """ { id firstName lastName } """.trimIndent()
+        val res = parseGraphQlExecutableDocument(doc).getOrFail()
+        assertEquals(listOf(query("id".field, "firstName".field, "lastName".field)), res)
+    }
+
+    @Test
+    // 2.5 Fields
+    fun testExample8() {
+        val doc =
+            """ { me { id firstName birthday { month day } friends { name } } } """.trimIndent()
+        val res = parseGraphQlExecutableDocument(doc).getOrFail()
+        assertEquals(
+            listOf(
+                query(
+                    "me"(
+                        "id".field,
+                        "firstName".field,
+                        "birthday"("month".field, "day".field),
+                        "friends"("name".field),
+                    )
+                )
+            ),
+            res,
+        )
+    }
+
+    @Test
+    // 2.5 Fields
+    fun testExample9() {
+        val doc = """ { user(id: 4) { name } } """.trimIndent()
+        val res = parseGraphQlExecutableDocument(doc).getOrFail()
+        assertEquals(listOf(query("user"("id" to 4.value)("name".field))), res)
+    }
+
+    @Test
+    // 2.6 Arguments
+    fun testExample10() {
+        val doc = """ { user(id: 4) { id name profilePic(size: 100) } } """.trimIndent()
+        val res = parseGraphQlExecutableDocument(doc).getOrFail()
+        assertEquals(
+            listOf(
+                query(
+                    "user"("id" to 4.value)(
+                        "id".field,
+                        "name".field,
+                        "profilePic"("size" to 100.value),
+                    )
+                )
+            ),
+            res,
+        )
+    }
+
+    @Test
+    // 2.6 Arguments
+    fun testExample11() {
+        val doc = """ { user(id: 4) { id name profilePic(size: 100, height: 50) } } """.trimIndent()
+        val res = parseGraphQlExecutableDocument(doc).getOrFail()
+        assertEquals(
+            listOf(
+                query(
+                    "user"("id" to 4.value)(
+                        "id".field,
+                        "name".field,
+                        "profilePic"("size" to 100.value, "height" to 50.value),
+                    )
+                )
+            ),
+            res,
+        )
+    }
+
+    @Test
+    // 2.7 Field Alias
+    fun testExample15() {
+        val doc =
+            """
+            { user(id: 4) { id name smallPic: profilePic(size: 64) bigPic: profilePic(size: 1024) } }
+            """
+                .trimIndent()
+        val res = parseGraphQlExecutableDocument(doc).getOrFail()
+        assertEquals(
+            listOf(
+                query(
+                    "user"("id" to 4.value)(
+                        "id".field,
+                        "name".field,
+                        "profilePic".invoke("size" to 64.value).withAlias("smallPic"),
+                        "profilePic"("size" to 1024.value).withAlias("bigPic"),
+                    )
+                )
+            ),
+            res,
+        )
+    }
+
+    @Test
+    // 2.7 Field Alias
+    fun testExample16() {
+        val doc = """{ john: user(id: 4) { id name } }"""
+        val res = parseGraphQlExecutableDocument(doc).getOrFail()
+        assertEquals(
+            listOf(query("user"("id" to 4.value).withAlias("john")("id".field, "name".field))),
+            res,
+        )
+    }
+
+    @Test
+    // 2.8 Fragments
+    fun testExample19() {
+        val doc =
+            """
+            query withFragments {
+              user(id: 4) { friends(first: 10) { ...friendFields } mutualFriends(first: 10) { ...friendFields } }
+            }
+
+            fragment friendFields on User { id name profilePic(size: 50) }
+            """
+                .trimIndent()
+
+        val res = parseGraphQlExecutableDocument(doc).getOrFail()
+        assertEquals(
+            listOf(
+                query("withFragments")(
+                    "user"("id" to 4.value)(
+                        "friends"("first" to 10.value)("friendFields".fragmentSpread),
+                        "mutualFriends"("first" to 10.value)("friendFields".fragmentSpread),
+                    )
+                ),
+                "friendFields".on("User")(
+                    "id".field,
+                    "name".field,
+                    "profilePic"("size" to 50.value),
+                ),
+            ),
+            res,
+        )
+    }
+
+    @Test
+    // 2.8 Fragments
+    fun testExample20() {
+        val doc =
+            """
+            query withNestedFragments {
+              user(id: 4) { friends(first: 10) { ...friendFields } mutualFriends(first: 10) { ...friendFields } }
+            }
+
+            fragment friendFields on User { id name ...standardProfilePic }
+
+            fragment standardProfilePic on User { profilePic(size: 50) }
+            """
+                .trimIndent()
+        val res = parseGraphQlExecutableDocument(doc).getOrFail()
+        assertEquals(
+            listOf(
+                query("withNestedFragments")(
+                    "user"("id" to 4.value)(
+                        "friends"("first" to 10.value)("friendFields".fragmentSpread),
+                        "mutualFriends"("first" to 10.value)("friendFields".fragmentSpread),
+                    )
+                ),
+                "friendFields".on("User")(
+                    "id".field,
+                    "name".field,
+                    "standardProfilePic".fragmentSpread,
+                ),
+                "standardProfilePic".on("User")("profilePic"("size" to 50.value)),
+            ),
+            res,
+        )
+    }
+
+    @Test
+    // 2.8.1 Fragments https://spec.graphql.org/October2021/#example-80138
+    fun testExample21() {
+        val doc =
+            """
+            query FragmentTyping {
+              profiles(handles: ["john", "coca-cola"]) { handle ...userFragment ...pageFragment }
+            }
+
+            fragment userFragment on User { friends { count } }
+
+            fragment pageFragment on Page { likers { count } }
+            """
+                .trimIndent()
+        val res = parseGraphQlExecutableDocument(doc).getOrFail()
+        assertEquals(
+            listOf(
+                query("FragmentTyping")(
+                    "profiles"("handles" to listOf("john", "coca-cola").value)(
+                        "handle".field,
+                        "userFragment".fragmentSpread,
+                        "pageFragment".fragmentSpread,
+                    )
+                ),
+                "userFragment".on("User")("friends"("count".field)),
+                "pageFragment".on("Page")("likers"("count".field)),
+            ),
+            res,
+        )
+    }
+
+    @Test
+    // 2.8.2 Inline Fragments
+    fun testExample23() {
+        val doc =
+            """
+            query inlineFragmentTyping {
+              profiles(handles: ["john", "coca-cola"]) {
+                handle
+                ... on User { friends { count } }
+                ... on Page { likers { count } }
+              }
+            }
+            """
+                .trimIndent()
+        val res = parseGraphQlExecutableDocument(doc).getOrFail()
+        assertEquals(
+            listOf(
+                query("inlineFragmentTyping")(
+                    "profiles"("handles" to listOf("john".value, "coca-cola".value).value)(
+                        "handle".field,
+                        spread.on("User")("friends"("count".field)),
+                        spread.on("Page")("likers"("count".field)),
+                    )
+                )
+            ),
+            res,
+        )
+    }
+
+    @Test
+    // 2.8.2 Inline Fragments
+    fun testExample24() {
+        val doc =
+            $$"""
+            query inlineFragmentNoType($expandedInfo: Boolean) {
+              user(handle: "john") {
+                id
+                name
+                ... @include(if: $expandedInfo) { firstName lastName birthday }
+              }
+            }
+            """
+                .trimIndent()
+        val res = parseGraphQlExecutableDocument(doc).getOrFail()
+        assertEquals(
+            listOf(
+                query("inlineFragmentNoType"("expandedInfo".variable("Boolean".type)))(
+                    "user"("handle" to "john".value)(
+                        "id".field,
+                        "name".field,
+                        spread("include".directive("if" to "expandedInfo".variable))(
+                            "firstName".field,
+                            "lastName".field,
+                            "birthday".field,
+                        ),
+                    )
+                )
+            ),
+            res,
+        )
+    }
+
+    @Test
+    // 2.10 Variables
+    // https://spec.graphql.org/October2021/#example-7f690
+    fun testExample32() {
+        val doc =
+            $$"""
+            query getProfile($devicePicSize: Int) {
+              user(id: 4) { id name profilePic(size: $devicePicSize) }
+             }
+            """
+                .trimIndent()
+        val res = parseGraphQlExecutableDocument(doc).getOrFail()
+        assertEquals(
+            listOf(
+                query("getProfile"("devicePicSize".variable("Int".type)))(
+                    "user"("id" to 4.value)(
+                        "id".field,
+                        "name".field,
+                        "profilePic"("size" to "devicePicSize".variable),
+                    )
+                )
+            ),
+            res,
+        )
+    }
+
+    private fun Either<ParseError, ExecutableDocument>.getOrFail() = getOrElse {
+        fail("Failed to parse document at ${it.offset}: $it")
+    }
+}

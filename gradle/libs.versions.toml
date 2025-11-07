@@ -1,0 +1,6 @@
+[versions]
+arrow = "2.1.2"
+
+[libraries]
+arrow-core = { module = "io.arrow-kt:arrow-core", version.ref = "arrow" }
+parsus = { module = "me.alllex.parsus:parsus-jvm", version = "0.6.1"}
