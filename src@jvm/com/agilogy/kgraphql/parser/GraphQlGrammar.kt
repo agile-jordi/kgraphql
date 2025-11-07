@@ -51,7 +51,6 @@ object GraphQlGrammar : Grammar<ExecutableDocument>() {
     private val lsqb by literalToken("[")
     private val rsqb by literalToken("]")
     private val colon by literalToken(":")
-    private val comma by literalToken(",")
     private val dollar by literalToken("$")
     private val excl by literalToken("!")
     private val equals by literalToken("=")
@@ -114,15 +113,14 @@ object GraphQlGrammar : Grammar<ExecutableDocument>() {
                 Field(
                     alias = alias,
                     name = name,
-                    arguments = args ?: emptyList(),
+                    arguments = args?.toMap() ?: emptyMap(),
                     selectionSet = sel,
                 )
             }
 
     // 2.6 https://spec.graphql.org/October2021/#sec-Language.Arguments
 
-    private val arguments: Parser<List<Argument>> by
-        -lparen * ::argument.separatedBy(comma) * -rparen
+    private val arguments: Parser<List<Argument>> by -lparen * ::argument.oneOrMore * -rparen
 
     private val argument: Parser<Argument> by
         name * -colon * ::value.ref map { (n, v) -> Argument(n, v) }
@@ -161,12 +159,12 @@ object GraphQlGrammar : Grammar<ExecutableDocument>() {
             }
 
     // 2.9 https://spec.graphql.org/October2021/#sec-Input-Values
-
     // TODO https://spec.graphql.org/October2021/#sec-Input-Values
     private val value: Parser<Value> by
         ::variable or
-            ::intValue or
+            // floatValue must go before intValue
             ::floatValue or
+            ::intValue or
             ::stringValue or
             ::booleanValue or
             ::nullValue or
@@ -176,11 +174,11 @@ object GraphQlGrammar : Grammar<ExecutableDocument>() {
 
     // TODO: https://spec.graphql.org/October2021/#sec-Int-Value
     private val intValue by
-        regexToken("-?(0|[1-9][0-9]*)", name = "int") map { IntValue(it.text.toLong()) }
+        regexToken("(-?0)|(-?[1-9][0-9]*)", name = "int") map { IntValue(it.text.toLong()) }
 
-    // TODO: https://spec.graphql.org/October2021/#sec-Float-Value
+    // TODO: https://spec.graphql.org/October2021/#sec-Float-Value exponents
     private val floatValue by
-        regexToken("-?(0|[1-9][0-9]*)(\\.[0-9]+)?", name = "float") map
+        regexToken("((-?0)|(-?[1-9][0-9]*))(\\.[0-9]*)", name = "float") map
             {
                 FloatValue(it.text.toDouble())
             }
@@ -200,7 +198,7 @@ object GraphQlGrammar : Grammar<ExecutableDocument>() {
 
     private val listValue by -lsqb * value.zeroOrMore * -rsqb map { ListValue(it) }
 
-    private val objectValue by -lbrace * ::objectField.zeroOrMore * -rbrace map { ObjectValue(it) }
+    val objectValue by -lbrace * ::objectField.zeroOrMore * -rbrace map { ObjectValue(it.toMap()) }
 
     private val objectField by name * -colon * value map { ObjectField(it.first, it.second) }
 
@@ -235,7 +233,10 @@ object GraphQlGrammar : Grammar<ExecutableDocument>() {
         ::directive.oneOrMore.opt map { it ?: emptyList() }
 
     private val directive: Parser<Directive> by
-        -at * name * arguments.opt map { (name, args) -> Directive(name, args ?: emptyList()) }
+        -at * name * arguments.opt map
+            { (name, args) ->
+                Directive(name, args?.toMap() ?: emptyMap())
+            }
 
     // ---------------------------------------------------------------------------
 

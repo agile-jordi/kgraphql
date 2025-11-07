@@ -50,7 +50,7 @@ sealed interface Selection
 // 2.5 Fields
 data class Field(
     val name: Name,
-    val arguments: List<Argument> = emptyList(),
+    val arguments: Map<Name, Value> = emptyMap(),
     val selectionSet: SelectionSet? = null,
     val alias: Alias? = null,
     val directives: List<Directive> = emptyList(),
@@ -59,9 +59,7 @@ data class Field(
 // 2.6 Arguments
 typealias Arguments = List<Argument>
 
-data class Argument(val name: Name, val value: Value) {
-    companion object
-}
+typealias Argument = Pair<Name, Value>
 
 // 2.7. Field Alias
 typealias Alias = Name
@@ -106,9 +104,9 @@ data class EnumValue(val name: Name) : Value
 
 data class ListValue(val values: List<Value>) : Value
 
-data class ObjectValue(val fields: List<ObjectField>) : Value
+data class ObjectValue(val fields: Map<Name, Value>) : Value
 
-data class ObjectField(val name: Name, val value: Value)
+typealias ObjectField = Pair<Name, Value>
 
 // 2.10. Variables
 
@@ -139,7 +137,7 @@ data class NonNullType(val ofType: NullableType) : Type
 
 typealias Directives = List<Directive>
 
-data class Directive(val name: Name, val arguments: Arguments = emptyList())
+data class Directive(val name: Name, val arguments: Map<Name, Value> = emptyMap())
 
 // 3. Type System
 

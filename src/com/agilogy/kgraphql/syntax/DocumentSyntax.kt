@@ -18,6 +18,7 @@ import com.agilogy.kgraphql.Name
 import com.agilogy.kgraphql.NameAndVariableDefinitions
 import com.agilogy.kgraphql.NamedType
 import com.agilogy.kgraphql.NullValue
+import com.agilogy.kgraphql.ObjectValue
 import com.agilogy.kgraphql.OperationType
 import com.agilogy.kgraphql.Selection
 import com.agilogy.kgraphql.SelectionSet
@@ -81,13 +82,15 @@ fun subscription(config: NameAndVariableDefinitions) =
 
 // Field
 
+@JvmName("fieldArguments")
 operator fun Field.invoke(vararg arguments: Argument): Field {
-    require(this.arguments == emptyList<Argument>()) { "Field already has arguments" }
-    return this.copy(arguments = arguments.toList())
+    require(this.arguments.isEmpty()) { "Field already has arguments" }
+    return this.copy(arguments = arguments.toMap())
 }
 
+@JvmName("fieldStringArguments")
 operator fun Field.invoke(vararg arguments: Pair<String, Value>): Field {
-    return invoke(*arguments.map { (k, v) -> Argument(k, v) }.toTypedArray())
+    return invoke(*arguments.map { (k, v) -> Name(k) to v }.toTypedArray())
 }
 
 operator fun Field.invoke(vararg selectionSet: Selection): Field {
@@ -108,8 +111,6 @@ operator fun String.invoke(vararg selectionSet: Selection) = field(*selectionSet
 
 val String.field
     get() = Field(Name(this))
-
-operator fun Argument.Companion.invoke(name: String, value: Value) = Argument(Name(name), value)
 
 operator fun String.invoke(
     variableDefinitionsH: VariableDefinition,
@@ -166,8 +167,12 @@ val Long.value
 val Int.value
     get() = IntValue(this.toLong())
 
+operator fun IntValue.unaryMinus() = IntValue(-this.value)
+
 val Double.value
     get() = FloatValue(this)
+
+operator fun FloatValue.unaryMinus() = FloatValue(-this.value)
 
 val String.value
     get() = StringValue(this)
@@ -175,6 +180,7 @@ val String.value
 val Boolean.value
     get() = BooleanValue(this)
 
+@Suppress("UnusedReceiverParameter")
 val Nothing?.value
     get() = NullValue
 
@@ -183,6 +189,9 @@ val List<Value>.value
 
 val List<String>.value
     @JvmName("stringListValue") get() = ListValue(this.map { it.value })
+
+fun objectValue(vararg fields: Pair<String, Value>) =
+    ObjectValue(fields.associate { (k, v) -> Name(k) to v })
 
 val String.variable
     get() = Variable(Name(this))
@@ -197,4 +206,4 @@ val String.directive
     get() = Directive(Name(this))
 
 fun String.directive(vararg arguments: Pair<String, Value>) =
-    Directive(Name(this), arguments.map { (k, v) -> Argument(k, v) })
+    Directive(Name(this), arguments.map { (k, v) -> Name(k) to v }.toMap())

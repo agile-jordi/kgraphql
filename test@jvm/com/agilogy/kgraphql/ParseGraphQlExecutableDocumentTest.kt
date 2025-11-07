@@ -2,7 +2,9 @@ package com.agilogy.kgraphql
 
 import arrow.core.Either
 import arrow.core.getOrElse
+import com.agilogy.kgraphql.parser.GraphQlGrammar
 import com.agilogy.kgraphql.parser.parseGraphQlExecutableDocument
+import com.agilogy.kgraphql.parser.toEither
 import com.agilogy.kgraphql.syntax.*
 import kotlin.test.Test
 import kotlin.test.fail
@@ -13,7 +15,7 @@ class ParseGraphQlExecutableDocumentTest {
 
     @Test
     // 2.3 Operations
-    fun testExample5() {
+    fun example5() {
         val doc = """mutation { likeStory(storyID: 12345) { story { likeCount } } } """.trimIndent()
         val res = parseGraphQlExecutableDocument(doc).getOrFail()
         assertEquals(
@@ -24,7 +26,7 @@ class ParseGraphQlExecutableDocumentTest {
 
     @Test
     // 2.3 Operations - Query shorthand
-    fun testExample6() {
+    fun example6() {
         val doc = """ { field } """.trimIndent()
         val res = parseGraphQlExecutableDocument(doc).getOrFail()
         assertEquals(listOf(query("field".field)), res)
@@ -32,7 +34,7 @@ class ParseGraphQlExecutableDocumentTest {
 
     @Test
     // 2.4 Selection Sets
-    fun testExample7() {
+    fun example7() {
         val doc = """ { id firstName lastName } """.trimIndent()
         val res = parseGraphQlExecutableDocument(doc).getOrFail()
         assertEquals(listOf(query("id".field, "firstName".field, "lastName".field)), res)
@@ -40,7 +42,7 @@ class ParseGraphQlExecutableDocumentTest {
 
     @Test
     // 2.5 Fields
-    fun testExample8() {
+    fun example8() {
         val doc =
             """ { me { id firstName birthday { month day } friends { name } } } """.trimIndent()
         val res = parseGraphQlExecutableDocument(doc).getOrFail()
@@ -61,7 +63,7 @@ class ParseGraphQlExecutableDocumentTest {
 
     @Test
     // 2.5 Fields
-    fun testExample9() {
+    fun example9() {
         val doc = """ { user(id: 4) { name } } """.trimIndent()
         val res = parseGraphQlExecutableDocument(doc).getOrFail()
         assertEquals(listOf(query("user"("id" to 4.value)("name".field))), res)
@@ -69,7 +71,7 @@ class ParseGraphQlExecutableDocumentTest {
 
     @Test
     // 2.6 Arguments
-    fun testExample10() {
+    fun example10() {
         val doc = """ { user(id: 4) { id name profilePic(size: 100) } } """.trimIndent()
         val res = parseGraphQlExecutableDocument(doc).getOrFail()
         assertEquals(
@@ -88,7 +90,7 @@ class ParseGraphQlExecutableDocumentTest {
 
     @Test
     // 2.6 Arguments
-    fun testExample11() {
+    fun example11() {
         val doc = """ { user(id: 4) { id name profilePic(size: 100, height: 50) } } """.trimIndent()
         val res = parseGraphQlExecutableDocument(doc).getOrFail()
         assertEquals(
@@ -107,7 +109,7 @@ class ParseGraphQlExecutableDocumentTest {
 
     @Test
     // 2.7 Field Alias
-    fun testExample15() {
+    fun example15() {
         val doc =
             """
             { user(id: 4) { id name smallPic: profilePic(size: 64) bigPic: profilePic(size: 1024) } }
@@ -131,7 +133,7 @@ class ParseGraphQlExecutableDocumentTest {
 
     @Test
     // 2.7 Field Alias
-    fun testExample16() {
+    fun example16() {
         val doc = """{ john: user(id: 4) { id name } }"""
         val res = parseGraphQlExecutableDocument(doc).getOrFail()
         assertEquals(
@@ -142,7 +144,7 @@ class ParseGraphQlExecutableDocumentTest {
 
     @Test
     // 2.8 Fragments
-    fun testExample19() {
+    fun example19() {
         val doc =
             """
             query withFragments {
@@ -174,7 +176,7 @@ class ParseGraphQlExecutableDocumentTest {
 
     @Test
     // 2.8 Fragments
-    fun testExample20() {
+    fun example20() {
         val doc =
             """
             query withNestedFragments {
@@ -208,7 +210,7 @@ class ParseGraphQlExecutableDocumentTest {
 
     @Test
     // 2.8.1 Fragments https://spec.graphql.org/October2021/#example-80138
-    fun testExample21() {
+    fun example21() {
         val doc =
             """
             query FragmentTyping {
@@ -239,7 +241,7 @@ class ParseGraphQlExecutableDocumentTest {
 
     @Test
     // 2.8.2 Inline Fragments https://spec.graphql.org/October2021/#example-10b94
-    fun testExample23() {
+    fun example23() {
         val doc =
             """
             query inlineFragmentTyping {
@@ -268,7 +270,7 @@ class ParseGraphQlExecutableDocumentTest {
 
     @Test
     // 2.8.2 Inline Fragments https://spec.graphql.org/October2021/#example-77377
-    fun testExample24() {
+    fun example24() {
         val doc =
             $$"""
             query inlineFragmentNoType($expandedInfo: Boolean) {
@@ -301,7 +303,7 @@ class ParseGraphQlExecutableDocumentTest {
 
     @Test
     // 2.9.4 String Value https://spec.graphql.org/October2021/#example-fe73f
-    fun testExample25() {
+    fun example25() {
         val doc1 =
             """
             mutation {
@@ -330,9 +332,43 @@ class ParseGraphQlExecutableDocumentTest {
     }
 
     @Test
+    fun testParseObjectValues() {
+        val res =
+            GraphQlGrammar.parse(GraphQlGrammar.objectValue, "{lat:23.2}").toEither().getOrFail()
+        assertEquals(ObjectValue(mapOf(Name("lat") to 23.2.value)), res)
+    }
+
+    @Test
+    // 2.9.8 Input Object Values https://spec.graphql.org/October2021/#sec-Input-Object-Values
+    fun example30() {
+        val expected =
+            listOf(
+                query(
+                    "nearestThing"(
+                        "location" to objectValue("lon" to 12.43.value, "lat" to -53.211.value)
+                    )
+                )
+            )
+        assertEquals(
+            expected,
+            parseGraphQlExecutableDocument(
+                    """ { nearestThing(location: { lon: 12.43, lat: -53.211 }) } """.trimIndent()
+                )
+                .getOrFail(),
+        )
+        assertEquals(
+            expected,
+            parseGraphQlExecutableDocument(
+                    """ { nearestThing(location: { lat: -53.211 lon: 12.43 }) } """.trimIndent()
+                )
+                .getOrFail(),
+        )
+    }
+
+    @Test
     // 2.10 Variables
     // https://spec.graphql.org/October2021/#example-7f690
-    fun testExample32() {
+    fun example32() {
         val doc =
             $$"""
             query getProfile($devicePicSize: Int) {
