@@ -501,6 +501,32 @@ class ParseGraphQlExecutableDocumentTest {
         assertEquals(expected, res)
     }
 
+    @Test
+    // 3.3.1 Root Operation Types
+    fun example40() {
+        val doc = """
+            schema { query: MyQueryRootType mutation: MyMutationRootType }
+            type MyQueryRootType { someField: String }
+            type MyMutationRootType { setSomeField(to: String): String }
+        """.trimIndent()
+        val res = parseGraphQlDocument(doc).getOrFail()
+        val expected = listOf(
+            SchemaDefinition(
+                rootOperationTypeDefinitions = listOf(
+                    RootOperationTypeDefinition(OperationType.QUERY, "MyQueryRootType".type),
+                    RootOperationTypeDefinition(OperationType.MUTATION, "MyMutationRootType".type)
+                )
+            ),
+            "MyQueryRootType".type(null)(
+                "someField".fieldDefinition("String".type)
+            ),
+            "MyMutationRootType".type(null)(
+                "setSomeField".fieldDefinition("String".type)("to".argument("String".type))
+            ),
+        )
+        assertEquals(expected, res)
+    }
+
     private fun <A> Either<ParseError, A>.getOrFail() = getOrElse {
         fail("Failed to parse document at ${it.offset}: $it")
     }
