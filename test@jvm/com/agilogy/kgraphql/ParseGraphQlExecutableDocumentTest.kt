@@ -3,13 +3,31 @@ package com.agilogy.kgraphql
 import arrow.core.Either
 import arrow.core.getOrElse
 import com.agilogy.kgraphql.parser.GraphQlGrammar
+import com.agilogy.kgraphql.parser.parseGraphQlDocument
 import com.agilogy.kgraphql.parser.parseGraphQlExecutableDocument
 import com.agilogy.kgraphql.parser.toEither
-import com.agilogy.kgraphql.syntax.*
-import kotlin.test.Test
-import kotlin.test.fail
+import com.agilogy.kgraphql.syntax.argument
+import com.agilogy.kgraphql.syntax.default
+import com.agilogy.kgraphql.syntax.directive
+import com.agilogy.kgraphql.syntax.directives
+import com.agilogy.kgraphql.syntax.field
+import com.agilogy.kgraphql.syntax.fieldDefinition
+import com.agilogy.kgraphql.syntax.fragmentSpread
+import com.agilogy.kgraphql.syntax.invoke
+import com.agilogy.kgraphql.syntax.mutation
+import com.agilogy.kgraphql.syntax.objectValue
+import com.agilogy.kgraphql.syntax.on
+import com.agilogy.kgraphql.syntax.query
+import com.agilogy.kgraphql.syntax.spread
+import com.agilogy.kgraphql.syntax.type
+import com.agilogy.kgraphql.syntax.unaryMinus
+import com.agilogy.kgraphql.syntax.value
+import com.agilogy.kgraphql.syntax.variable
+import com.agilogy.kgraphql.syntax.withAlias
 import me.alllex.parsus.parser.ParseError
 import org.junit.jupiter.api.Assertions.assertEquals
+import kotlin.test.Test
+import kotlin.test.fail
 
 class ParseGraphQlExecutableDocumentTest {
 
@@ -352,15 +370,15 @@ class ParseGraphQlExecutableDocumentTest {
         assertEquals(
             expected,
             parseGraphQlExecutableDocument(
-                    """ { nearestThing(location: { lon: 12.43, lat: -53.211 }) } """.trimIndent()
-                )
+                """ { nearestThing(location: { lon: 12.43, lat: -53.211 }) } """.trimIndent()
+            )
                 .getOrFail(),
         )
         assertEquals(
             expected,
             parseGraphQlExecutableDocument(
-                    """ { nearestThing(location: { lat: -53.211 lon: 12.43 }) } """.trimIndent()
-                )
+                """ { nearestThing(location: { lat: -53.211 lon: 12.43 }) } """.trimIndent()
+            )
                 .getOrFail(),
         )
     }
@@ -391,7 +409,29 @@ class ParseGraphQlExecutableDocumentTest {
         )
     }
 
+    @Test
+    // 2.12 Directives https://spec.graphql.org/October2021/#example-2a4f9
+    fun example34() {
+        val doc =
+            """ 
+                type Person @addExternalFields(source: "profiles") @excludeField(name: "photo") { name: String } 
+            """.trimIndent()
+        val res = parseGraphQlDocument(doc).getOrFail()
+        assertEquals(
+            listOf(
+                "Person".type.directives(
+                    "addExternalFields".directive("source" to "profiles".value),
+                    "excludeField".directive("name" to "photo".value)
+                )(
+                    "name".fieldDefinition("String".type)
+                )
+            ),
+            res
+        )
+    }
+
     private fun <A> Either<ParseError, A>.getOrFail() = getOrElse {
         fail("Failed to parse document at ${it.offset}: $it")
     }
+
 }

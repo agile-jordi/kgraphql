@@ -7,17 +7,20 @@ import com.agilogy.kgraphql.Argument
 import com.agilogy.kgraphql.BooleanValue
 import com.agilogy.kgraphql.Directive
 import com.agilogy.kgraphql.Field
+import com.agilogy.kgraphql.FieldDefinition
 import com.agilogy.kgraphql.FloatValue
 import com.agilogy.kgraphql.FragmentDefinition
 import com.agilogy.kgraphql.FragmentName
 import com.agilogy.kgraphql.FragmentSpread
 import com.agilogy.kgraphql.InlineFragment
+import com.agilogy.kgraphql.InputValueDefinition
 import com.agilogy.kgraphql.IntValue
 import com.agilogy.kgraphql.ListValue
 import com.agilogy.kgraphql.Name
 import com.agilogy.kgraphql.NameAndVariableDefinitions
 import com.agilogy.kgraphql.NamedType
 import com.agilogy.kgraphql.NullValue
+import com.agilogy.kgraphql.ObjectTypeDefinition
 import com.agilogy.kgraphql.ObjectValue
 import com.agilogy.kgraphql.OperationType
 import com.agilogy.kgraphql.Selection
@@ -206,4 +209,43 @@ val String.directive
     get() = Directive(Name(this))
 
 fun String.directive(vararg arguments: Pair<String, Value>) =
-    Directive(Name(this), arguments.map { (k, v) -> Name(k) to v }.toMap())
+    Directive(Name(this), arguments.associate { (k, v) -> Name(k) to v })
+
+fun String.fieldDefinition(type: Type, description: String? = null): FieldDefinition =
+    FieldDefinition(description, Name(this), type = type)
+
+operator fun FieldDefinition.invoke(vararg inputValueDefinition: InputValueDefinition): FieldDefinition {
+    require(arguments.isEmpty()) { "Field already has arguments" }
+    return copy(arguments = inputValueDefinition.toList())
+}
+
+fun FieldDefinition.directives(vararg directives: Directive): FieldDefinition {
+    require(this.directives.isEmpty()) { "Field already has directives" }
+    return copy(directives = directives.toList())
+}
+
+fun String.argument(type: Type, default: Value? = null) = InputValueDefinition(null, Name(this), type, default)
+
+infix fun InputValueDefinition.default(value: Value): InputValueDefinition {
+    require(this.defaultValue == null) { "Input value already has a default value" }
+    return copy(defaultValue = value)
+}
+
+data class TypeBuilder(
+    val namedType: NamedType,
+    val description: String? = null,
+    val directves: List<Directive> = emptyList(),
+    val implements: List<NamedType> = emptyList()
+) {
+    fun implements(vararg interfaces: NamedType): TypeBuilder {
+        require(implements.isEmpty()) { "Type already implements interfaces" }
+        return copy(implements = interfaces.toList())
+    }
+}
+
+fun String.type(description: String?) = TypeBuilder(NamedType(Name(this)), description)
+
+fun NamedType.directives(vararg directives: Directive) = TypeBuilder(this, directves = directives.toList())
+
+operator fun TypeBuilder.invoke(vararg fields: FieldDefinition) =
+    ObjectTypeDefinition(description, namedType.name, implements, directves, fields.toList())

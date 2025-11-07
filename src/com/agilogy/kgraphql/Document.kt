@@ -1,20 +1,18 @@
 package com.agilogy.kgraphql
 
 import arrow.core.NonEmptyList
-import com.agilogy.kgraphql.syntax.invoke
 import kotlin.jvm.JvmInline
 
 // GraphQL Language (Spec October 2021 §2) minimal AST model
 // https://spec.graphql.org/October2021/
 
 // 2.2 Document
-data class Document(val definitions: List<Definition>)
 
-// Convenience wrapper for executable-only documents
-typealias ExecutableDocument = List<ExecutableDefinition>
+typealias Document = List<Definition>
 
-// Root definition kinds
 sealed interface Definition
+
+typealias ExecutableDocument = List<ExecutableDefinition>
 
 sealed interface ExecutableDefinition : Definition
 
@@ -34,7 +32,8 @@ data class TypedOperationDefinition(
     val directives: List<Directive> = emptyList(),
 ) : OperationDefinition
 
-@JvmInline value class Name(val value: String)
+@JvmInline
+value class Name(val value: String)
 
 enum class OperationType(val label: String) {
     QUERY("query"),
@@ -157,14 +156,15 @@ sealed interface TypeSystemExtension : TypeSystemDefinitionOrExtension
 
 // 3.2. Descriptions
 
-@JvmInline value class Description(val value: String)
+@JvmInline
+value class Description(val value: String)
 
 // 3.3. Schema
 
 data class SchemaDefinition(
     val description: String? = null,
     val directives: Directives = emptyList(),
-    val operationTypeDefinitions: List<RootOperationTypeDefinition> = emptyList(),
+    val rootOperationTypeDefinitions: List<RootOperationTypeDefinition> = emptyList(),
 ) : TypeSystemDefinition
 
 data class RootOperationTypeDefinition(val operation: OperationType, val type: NamedType)
@@ -173,7 +173,7 @@ data class RootOperationTypeDefinition(val operation: OperationType, val type: N
 
 data class SchemaExtension(
     val directives: List<Directive>? = null,
-    val operationTypeDefinitions: List<RootOperationTypeDefinition>? = null,
+    val rootOperationTypeDefinitions: List<RootOperationTypeDefinition>? = null,
 ) : TypeSystemExtension
 
 // 3.4. Types
@@ -213,7 +213,7 @@ data class ObjectTypeDefinition(
     val implementsInterfaces: List<NamedType> = emptyList(),
     val directives: List<Directive> = emptyList(),
     val fields: List<FieldDefinition> = emptyList(),
-) : TypeSystemDefinition
+) : TypeDefinition
 
 data class FieldDefinition(
     val description: String? = null,
@@ -248,7 +248,7 @@ data class InterfaceTypeDefinition(
     val implementsInterfaces: List<NamedType> = emptyList(),
     val directives: List<Directive> = emptyList(),
     val fields: List<FieldDefinition> = emptyList(),
-) : TypeSystemDefinition
+) : TypeDefinition
 
 // 3.7.1 Interface Extensions
 
@@ -266,7 +266,7 @@ data class UnionTypeDefinition(
     val name: Name,
     val directives: List<Directive> = emptyList(),
     val memberTypes: List<NamedType> = emptyList(),
-) : TypeSystemDefinition
+) : TypeDefinition
 
 // 3.8.1 Union Extensions
 
@@ -283,7 +283,7 @@ data class EnumTypeDefinition(
     val name: Name,
     val directives: List<Directive> = emptyList(),
     val enumValues: List<EnumValueDefinition> = emptyList(),
-) : TypeSystemDefinition
+) : TypeDefinition
 
 data class EnumValueDefinition(
     val description: String? = null,
@@ -306,7 +306,7 @@ data class InputObjectTypeDefinition(
     val name: Name,
     val directives: List<Directive> = emptyList(),
     val inputFields: List<InputValueDefinition> = emptyList(),
-) : TypeSystemDefinition
+) : TypeDefinition
 
 // 3.10.1 Input Object Extensions
 
