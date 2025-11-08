@@ -53,7 +53,7 @@ object GraphQlExecutor {
 
     // https://spec.graphql.org/October2021/#GetOperation()
     context(document: ExecutableDocument)
-    fun getOperation(operationName: Name?): Either<GraphQlExecutionError, OperationDefinition> =
+    fun getOperation(operationName: Name?): Either<OperationNotFoundError, OperationDefinition> =
         either {
             if (operationName == null) {
                 document.operations.singleOrNull() ?: raise(NotASingleOperationError)
@@ -68,7 +68,7 @@ object GraphQlExecutor {
     fun coerceVariableValues(
         operation: OperationDefinition,
         variableValues: Map<Name, Value>,
-    ): Either<GraphQlExecutionError, Map<Name, Value>> = either {
+    ): Either<ResolveVariableError, Map<Name, Value>> = either {
         operation.variableDefinitions.associate { variableDefinition ->
             val variableName = variableDefinition.variable.name
             val variableType = variableDefinition.type
@@ -259,7 +259,7 @@ object GraphQlExecutor {
         objectType: ObjectTypeDefinition,
         field: Field,
         variableValues: Map<Name, Value>,
-    ): Either<GraphQlExecutionError, Map<Name, Value>> = either {
+    ): Either<ResolveArgumentError, Map<Name, Value>> = either {
         // TODO raise or throw instead of emptyList()?
         val argumentDefinitions = objectType.field(field.name)?.arguments ?: emptyList()
         argumentDefinitions.associate { argumentDefinition ->
@@ -354,23 +354,16 @@ sealed interface GraphQlExecutionError
 
 sealed interface OperationNotFoundError : GraphQlExecutionError
 
-data class OperationNameNotFoundError(val name: Name) : GraphQlExecutionError
+data class OperationNameNotFoundError(val name: Name) : OperationNotFoundError
 
-data object NotASingleOperationError : GraphQlExecutionError
-
-sealed interface ExecuteSelectionSetError : GraphQlExecutionError
+data object NotASingleOperationError : OperationNotFoundError
 
 data class UnexpectedNullError(val type: Type) : GraphQlExecutionError
 
 data class UnexpectedSingleValue(val value: Value) : GraphQlExecutionError
 
-sealed interface CoerceVariableValuesError : GraphQlExecutionError
-
 data class ResolveArgumentError(val name: Name, val error: GraphQlExecutor.CoerceValueError) :
-    CoerceVariableValuesError
+    GraphQlExecutionError
 
 data class ResolveVariableError(val name: Name, val error: GraphQlExecutor.CoerceValueError) :
-    CoerceVariableValuesError
-
-data class MissingArgumentValue(val objectName: Name, val fieldName: Name, val argumentName: Name) :
-    CoerceVariableValuesError
+    GraphQlExecutionError
