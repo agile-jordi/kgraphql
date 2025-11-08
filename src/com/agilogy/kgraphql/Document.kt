@@ -15,25 +15,30 @@ abstract class Document {
 sealed interface Definition
 
 data class ExecutableDocument(override val definitions: NonEmptyList<ExecutableDefinition>) :
-    Document()
+    Document() {
+    val operations by lazy { definitions.filterIsInstance<OperationDefinition>() }
+    val fragments by lazy { definitions.filterIsInstance<FragmentDefinition>() }
+
+    fun operation(name: Name) = operations.find { it.name == name }
+
+    fun fragment(name: Name) = fragments.find { it.name == name }
+}
 
 sealed interface ExecutableDefinition : Definition
 
 // 2.3 Operations
-sealed interface OperationDefinition : ExecutableDefinition
-
 data class NameAndVariableDefinitions(
     val name: Name? = null,
     val variableDefinitions: VariableDefinitions = emptyList(),
 )
 
-data class TypedOperationDefinition(
+data class OperationDefinition(
     val operationType: OperationType = OperationType.QUERY,
     val selectionSet: SelectionSet,
     val name: Name? = null,
     val variableDefinitions: List<VariableDefinition> = emptyList(),
     val directives: List<Directive> = emptyList(),
-) : OperationDefinition
+) : ExecutableDefinition
 
 @JvmInline value class Name(val value: String)
 
@@ -44,7 +49,7 @@ enum class OperationType(val label: String) {
 }
 
 // 2.4 Selection Sets
-data class SelectionSet(val selections: NonEmptyList<Selection>) : OperationDefinition
+data class SelectionSet(val selections: NonEmptyList<Selection>)
 
 sealed interface Selection
 
@@ -105,7 +110,7 @@ data class EnumValue(val name: Name) : Value
 
 data class ListValue(val values: List<Value>) : Value
 
-data class ObjectValue(val fields: Map<Name, Value>) : Value
+data class ObjectValue(val fields: LinkedHashMap<Name, Value>) : Value
 
 typealias ObjectField = Pair<Name, Value>
 
@@ -179,7 +184,7 @@ data class TypeSystemDocument(
             )
     }
 
-    fun type(name: Name): TypeDefinition? = types.find { it.name == name }
+    fun type(name: Name): TypeDefinition? = allTypes.find { it.name == name }
 }
 
 internal val TypeSystemDocument.schemaDefinitions: List<SchemaDefinition>
@@ -287,11 +292,13 @@ sealed interface TypeExtension : TypeSystemExtension
 
 // 3.5. Scalars
 
+sealed interface PrimitiveTypeDefinition : TypeDefinition
+
 data class ScalarTypeDefinition(
     override val description: String? = null,
     override val name: Name,
     override val directives: Directives = emptyList(),
-) : TypeDefinition {
+) : PrimitiveTypeDefinition {
     companion object {
         val Int = ScalarTypeDefinition(name = Name("Int"))
         val Float = ScalarTypeDefinition(name = Name("Float"))
@@ -387,7 +394,7 @@ data class EnumTypeDefinition(
     override val name: Name,
     override val directives: List<Directive> = emptyList(),
     val enumValues: List<EnumValueDefinition>,
-) : TypeDefinition
+) : PrimitiveTypeDefinition
 
 data class EnumValueDefinition(
     val description: String? = null,

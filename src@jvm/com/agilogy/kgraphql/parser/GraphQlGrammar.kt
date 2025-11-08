@@ -30,6 +30,7 @@ import com.agilogy.kgraphql.NullValue
 import com.agilogy.kgraphql.ObjectField
 import com.agilogy.kgraphql.ObjectTypeDefinition
 import com.agilogy.kgraphql.ObjectValue
+import com.agilogy.kgraphql.OperationDefinition
 import com.agilogy.kgraphql.OperationType
 import com.agilogy.kgraphql.RootOperationTypeDefinition
 import com.agilogy.kgraphql.ScalarTypeDefinition
@@ -45,7 +46,6 @@ import com.agilogy.kgraphql.TypeSystemDefinition
 import com.agilogy.kgraphql.TypeSystemDefinitionOrExtension
 import com.agilogy.kgraphql.TypeSystemDirectiveLocation
 import com.agilogy.kgraphql.TypeSystemDocument
-import com.agilogy.kgraphql.TypedOperationDefinition
 import com.agilogy.kgraphql.Value
 import com.agilogy.kgraphql.Variable
 import com.agilogy.kgraphql.VariableDefinition
@@ -107,17 +107,17 @@ object GraphQlGrammar : Grammar<ExecutableDocument>() {
 
     // 2.3 https://spec.graphql.org/October2021/#sec-Language.Operations
 
-    private val operationDefinition by
-        ::typedOperation or ::selectionSet.map { TypedOperationDefinition(OperationType.QUERY, it) }
+    private val operationDefinition: Parser<OperationDefinition> by
+        ::typedOperation or ::selectionSet.map { OperationDefinition(OperationType.QUERY, it) }
 
-    private val typedOperation: Parser<TypedOperationDefinition> by
+    private val typedOperation: Parser<OperationDefinition> by
         ::operationType.ref *
             name.opt *
             ::variableDefinitions.ref *
             ::directives.ref *
             ::selectionSet.ref map
             { (opType, name, variables, directives, sel) ->
-                TypedOperationDefinition(opType, sel, name, variables, directives)
+                OperationDefinition(opType, sel, name, variables, directives)
             }
 
     private val operationType: Parser<OperationType> by parseEnum { label }
@@ -225,7 +225,11 @@ object GraphQlGrammar : Grammar<ExecutableDocument>() {
 
     private val listValue by -lsqb * value.zeroOrMore * -rsqb map { ListValue(it) }
 
-    val objectValue by -lbrace * ::objectField.zeroOrMore * -rbrace map { ObjectValue(it.toMap()) }
+    val objectValue by
+        -lbrace * ::objectField.zeroOrMore * -rbrace map
+            {
+                ObjectValue(linkedMapOf(*it.toTypedArray()))
+            }
 
     private val objectField by name * -colon * value map { ObjectField(it.first, it.second) }
 
@@ -268,7 +272,7 @@ object GraphQlGrammar : Grammar<ExecutableDocument>() {
 
     // 3 Type System
 
-    private val typeSystemDocument = ::typeSystemDefinition.oneOrMore map { TypeSystemDocument(it) }
+    val typeSystemDocument = ::typeSystemDefinition.oneOrMore map { TypeSystemDocument(it) }
 
     // TODO: Directives
     private val typeSystemDefinition: Parser<TypeSystemDefinition> by

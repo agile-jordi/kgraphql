@@ -6,6 +6,8 @@ import com.agilogy.kgraphql.Alias
 import com.agilogy.kgraphql.Argument
 import com.agilogy.kgraphql.BooleanValue
 import com.agilogy.kgraphql.Directive
+import com.agilogy.kgraphql.ExecutableDefinition
+import com.agilogy.kgraphql.ExecutableDocument
 import com.agilogy.kgraphql.Field
 import com.agilogy.kgraphql.FieldDefinition
 import com.agilogy.kgraphql.FloatValue
@@ -22,12 +24,14 @@ import com.agilogy.kgraphql.NamedType
 import com.agilogy.kgraphql.NullValue
 import com.agilogy.kgraphql.ObjectTypeDefinition
 import com.agilogy.kgraphql.ObjectValue
+import com.agilogy.kgraphql.OperationDefinition
 import com.agilogy.kgraphql.OperationType
 import com.agilogy.kgraphql.Selection
 import com.agilogy.kgraphql.SelectionSet
 import com.agilogy.kgraphql.StringValue
 import com.agilogy.kgraphql.Type
-import com.agilogy.kgraphql.TypedOperationDefinition
+import com.agilogy.kgraphql.TypeSystemDefinitionOrExtension
+import com.agilogy.kgraphql.TypeSystemDocument
 import com.agilogy.kgraphql.Value
 import com.agilogy.kgraphql.Variable
 import com.agilogy.kgraphql.VariableDefinition
@@ -42,7 +46,7 @@ data class TypedOperationDefinitionBuilder(
     fun directives(vararg directives: Directive) = copy(directives = this.directives + directives)
 
     operator fun invoke(selectionH: Selection, vararg selectionT: Selection) =
-        TypedOperationDefinition(
+        OperationDefinition(
             operationType,
             SelectionSet(nonEmptyListOf(selectionH, *selectionT)),
             name,
@@ -194,7 +198,7 @@ val List<String>.value
     @JvmName("stringListValue") get() = ListValue(this.map { it.value })
 
 fun objectValue(vararg fields: Pair<String, Value>) =
-    ObjectValue(fields.associate { (k, v) -> Name(k) to v })
+    ObjectValue(linkedMapOf(*fields.map { (n, v) -> Name(n) to v }.toTypedArray()))
 
 val String.variable
     get() = Variable(Name(this))
@@ -259,3 +263,13 @@ operator fun TypeBuilder.invoke(fieldsH: FieldDefinition, vararg fieldsT: FieldD
         directves,
         nonEmptyListOf(fieldsH, *fieldsT),
     )
+
+fun executableDocumentOf(
+    operationsH: ExecutableDefinition,
+    vararg operationsT: ExecutableDefinition,
+) = ExecutableDocument(nonEmptyListOf(operationsH, *operationsT))
+
+fun typeSystemDocumentOf(
+    operationsH: TypeSystemDefinitionOrExtension,
+    vararg operationsT: TypeSystemDefinitionOrExtension,
+) = TypeSystemDocument(nonEmptyListOf(operationsH, *operationsT))

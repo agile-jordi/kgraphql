@@ -2,14 +2,12 @@ package com.agilogy.kgraphql
 
 import arrow.core.Either
 import arrow.core.getOrElse
-import com.agilogy.kgraphql.parser.GraphQlGrammar
-import com.agilogy.kgraphql.parser.parseGraphQlDocument
 import com.agilogy.kgraphql.parser.parseGraphQlExecutableDocument
-import com.agilogy.kgraphql.parser.toEither
+import com.agilogy.kgraphql.parser.parseGraphQlSchemaDocument
 import com.agilogy.kgraphql.syntax.argument
-import com.agilogy.kgraphql.syntax.default
 import com.agilogy.kgraphql.syntax.directive
 import com.agilogy.kgraphql.syntax.directives
+import com.agilogy.kgraphql.syntax.executableDocumentOf
 import com.agilogy.kgraphql.syntax.field
 import com.agilogy.kgraphql.syntax.fieldDefinition
 import com.agilogy.kgraphql.syntax.fragmentSpread
@@ -20,15 +18,15 @@ import com.agilogy.kgraphql.syntax.on
 import com.agilogy.kgraphql.syntax.query
 import com.agilogy.kgraphql.syntax.spread
 import com.agilogy.kgraphql.syntax.type
+import com.agilogy.kgraphql.syntax.typeSystemDocumentOf
 import com.agilogy.kgraphql.syntax.unaryMinus
 import com.agilogy.kgraphql.syntax.value
 import com.agilogy.kgraphql.syntax.variable
 import com.agilogy.kgraphql.syntax.withAlias
-import me.alllex.parsus.parser.ParseError
-import org.junit.jupiter.api.Assertions.assertEquals
-import kotlin.math.exp
 import kotlin.test.Test
 import kotlin.test.fail
+import me.alllex.parsus.parser.ParseError
+import org.junit.jupiter.api.Assertions.assertEquals
 
 class ParseGraphQlExecutableDocumentTest {
 
@@ -38,7 +36,9 @@ class ParseGraphQlExecutableDocumentTest {
         val doc = """mutation { likeStory(storyID: 12345) { story { likeCount } } } """.trimIndent()
         val res = parseGraphQlExecutableDocument(doc).getOrFail()
         assertEquals(
-            listOf(mutation("likeStory"("storyID" to 12345.value)("story"("likeCount".field)))),
+            executableDocumentOf(
+                mutation("likeStory"("storyID" to 12345.value)("story"("likeCount".field)))
+            ),
             res,
         )
     }
@@ -48,7 +48,7 @@ class ParseGraphQlExecutableDocumentTest {
     fun example6() {
         val doc = """ { field } """.trimIndent()
         val res = parseGraphQlExecutableDocument(doc).getOrFail()
-        assertEquals(listOf(query("field".field)), res)
+        assertEquals(executableDocumentOf(query("field".field)), res)
     }
 
     @Test
@@ -56,7 +56,10 @@ class ParseGraphQlExecutableDocumentTest {
     fun example7() {
         val doc = """ { id firstName lastName } """.trimIndent()
         val res = parseGraphQlExecutableDocument(doc).getOrFail()
-        assertEquals(listOf(query("id".field, "firstName".field, "lastName".field)), res)
+        assertEquals(
+            executableDocumentOf(query("id".field, "firstName".field, "lastName".field)),
+            res,
+        )
     }
 
     @Test
@@ -66,7 +69,7 @@ class ParseGraphQlExecutableDocumentTest {
             """ { me { id firstName birthday { month day } friends { name } } } """.trimIndent()
         val res = parseGraphQlExecutableDocument(doc).getOrFail()
         assertEquals(
-            listOf(
+            executableDocumentOf(
                 query(
                     "me"(
                         "id".field,
@@ -85,7 +88,7 @@ class ParseGraphQlExecutableDocumentTest {
     fun example9() {
         val doc = """ { user(id: 4) { name } } """.trimIndent()
         val res = parseGraphQlExecutableDocument(doc).getOrFail()
-        assertEquals(listOf(query("user"("id" to 4.value)("name".field))), res)
+        assertEquals(executableDocumentOf(query("user"("id" to 4.value)("name".field))), res)
     }
 
     @Test
@@ -94,7 +97,7 @@ class ParseGraphQlExecutableDocumentTest {
         val doc = """ { user(id: 4) { id name profilePic(size: 100) } } """.trimIndent()
         val res = parseGraphQlExecutableDocument(doc).getOrFail()
         assertEquals(
-            listOf(
+            executableDocumentOf(
                 query(
                     "user"("id" to 4.value)(
                         "id".field,
@@ -113,7 +116,7 @@ class ParseGraphQlExecutableDocumentTest {
         val doc = """ { user(id: 4) { id name profilePic(size: 100, height: 50) } } """.trimIndent()
         val res = parseGraphQlExecutableDocument(doc).getOrFail()
         assertEquals(
-            listOf(
+            executableDocumentOf(
                 query(
                     "user"("id" to 4.value)(
                         "id".field,
@@ -136,7 +139,7 @@ class ParseGraphQlExecutableDocumentTest {
                 .trimIndent()
         val res = parseGraphQlExecutableDocument(doc).getOrFail()
         assertEquals(
-            listOf(
+            executableDocumentOf(
                 query(
                     "user"("id" to 4.value)(
                         "id".field,
@@ -156,7 +159,9 @@ class ParseGraphQlExecutableDocumentTest {
         val doc = """{ john: user(id: 4) { id name } }"""
         val res = parseGraphQlExecutableDocument(doc).getOrFail()
         assertEquals(
-            listOf(query("user"("id" to 4.value).withAlias("john")("id".field, "name".field))),
+            executableDocumentOf(
+                query("user"("id" to 4.value).withAlias("john")("id".field, "name".field))
+            ),
             res,
         )
     }
@@ -176,7 +181,7 @@ class ParseGraphQlExecutableDocumentTest {
 
         val res = parseGraphQlExecutableDocument(doc).getOrFail()
         assertEquals(
-            listOf(
+            executableDocumentOf(
                 query("withFragments")(
                     "user"("id" to 4.value)(
                         "friends"("first" to 10.value)("friendFields".fragmentSpread),
@@ -209,7 +214,7 @@ class ParseGraphQlExecutableDocumentTest {
                 .trimIndent()
         val res = parseGraphQlExecutableDocument(doc).getOrFail()
         assertEquals(
-            listOf(
+            executableDocumentOf(
                 query("withNestedFragments")(
                     "user"("id" to 4.value)(
                         "friends"("first" to 10.value)("friendFields".fragmentSpread),
@@ -243,7 +248,7 @@ class ParseGraphQlExecutableDocumentTest {
                 .trimIndent()
         val res = parseGraphQlExecutableDocument(doc).getOrFail()
         assertEquals(
-            listOf(
+            executableDocumentOf(
                 query("FragmentTyping")(
                     "profiles"("handles" to listOf("john", "coca-cola").value)(
                         "handle".field,
@@ -274,7 +279,7 @@ class ParseGraphQlExecutableDocumentTest {
                 .trimIndent()
         val res = parseGraphQlExecutableDocument(doc).getOrFail()
         assertEquals(
-            listOf(
+            executableDocumentOf(
                 query("inlineFragmentTyping")(
                     "profiles"("handles" to listOf("john".value, "coca-cola".value).value)(
                         "handle".field,
@@ -303,7 +308,7 @@ class ParseGraphQlExecutableDocumentTest {
                 .trimIndent()
         val res = parseGraphQlExecutableDocument(doc).getOrFail()
         assertEquals(
-            listOf(
+            executableDocumentOf(
                 query("inlineFragmentNoType"("expandedInfo".variable("Boolean".type)))(
                     "user"("handle" to "john".value)(
                         "id".field,
@@ -347,21 +352,14 @@ class ParseGraphQlExecutableDocumentTest {
     fun example29() {
         val doc = """{ field(arg: null) field }"""
         val res = parseGraphQlExecutableDocument(doc).getOrFail()
-        assertEquals(listOf(query("field"("arg" to null.value), "field".field)), res)
-    }
-
-    @Test
-    fun testParseObjectValues() {
-        val res =
-            GraphQlGrammar.parse(GraphQlGrammar.objectValue, "{lat:23.2}").toEither().getOrFail()
-        assertEquals(ObjectValue(mapOf(Name("lat") to 23.2.value)), res)
+        assertEquals(executableDocumentOf(query("field"("arg" to null.value), "field".field)), res)
     }
 
     @Test
     // 2.9.8 Input Object Values https://spec.graphql.org/October2021/#sec-Input-Object-Values
     fun example30() {
         val expected =
-            listOf(
+            executableDocumentOf(
                 query(
                     "nearestThing"(
                         "location" to objectValue("lon" to 12.43.value, "lat" to -53.211.value)
@@ -371,15 +369,15 @@ class ParseGraphQlExecutableDocumentTest {
         assertEquals(
             expected,
             parseGraphQlExecutableDocument(
-                """ { nearestThing(location: { lon: 12.43, lat: -53.211 }) } """.trimIndent()
-            )
+                    """ { nearestThing(location: { lon: 12.43, lat: -53.211 }) } """.trimIndent()
+                )
                 .getOrFail(),
         )
         assertEquals(
             expected,
             parseGraphQlExecutableDocument(
-                """ { nearestThing(location: { lat: -53.211 lon: 12.43 }) } """.trimIndent()
-            )
+                    """ { nearestThing(location: { lat: -53.211 lon: 12.43 }) } """.trimIndent()
+                )
                 .getOrFail(),
         )
     }
@@ -397,7 +395,7 @@ class ParseGraphQlExecutableDocumentTest {
                 .trimIndent()
         val res = parseGraphQlExecutableDocument(doc).getOrFail()
         assertEquals(
-            listOf(
+            executableDocumentOf(
                 query("getProfile"("devicePicSize".variable("Int".type)))(
                     "user"("id" to 4.value)(
                         "id".field,
@@ -414,20 +412,21 @@ class ParseGraphQlExecutableDocumentTest {
     // 2.12 Directives https://spec.graphql.org/October2021/#example-2a4f9
     fun example34() {
         val doc =
-            """ 
-                type Person @addExternalFields(source: "profiles") @excludeField(name: "photo") { name: String } 
-            """.trimIndent()
-        val res = parseGraphQlDocument(doc).getOrFail()
+            """
+            type Person @addExternalFields(source: "profiles") @excludeField(name: "photo") { name: String } 
+            """
+                .trimIndent()
+        val res = parseGraphQlSchemaDocument(doc).getOrFail()
         assertEquals(
-            listOf(
-                "Person".type.directives(
-                    "addExternalFields".directive("source" to "profiles".value),
-                    "excludeField".directive("name" to "photo".value)
-                )(
-                    "name".fieldDefinition("String".type)
-                )
+            typeSystemDocumentOf(
+                "Person"
+                    .type
+                    .directives(
+                        "addExternalFields".directive("source" to "profiles".value),
+                        "excludeField".directive("name" to "photo".value),
+                    )("name".fieldDefinition("String".type))
             ),
-            res
+            res,
         )
     }
 
@@ -436,7 +435,8 @@ class ParseGraphQlExecutableDocumentTest {
     @Test
     // 3.2 Descriptions
     fun example36() {
-        val doc = """
+        val doc =
+            """
             $tripleQuote
             A simple GraphQL schema which is well described.
             $tripleQuote
@@ -467,69 +467,84 @@ class ParseGraphQlExecutableDocumentTest {
             The set of languages supported by `translate`.
             $tripleQuote
             enum Language { "English" EN "French" FR "Chinese" CH }
-        """.trimIndent()
-        val res = parseGraphQlDocument(doc).getOrFail()
-        val expected = listOf(
-            SchemaDefinition(
-                "A simple GraphQL schema which is well described.",
-                rootOperationTypeDefinitions = listOf(RootOperationTypeDefinition(OperationType.QUERY, "Query".type))
-            ),
-            "Query".type("Root type for all your query operations.")(
-                "translate".fieldDefinition(
-                    "String".type,
-                    "Translates a string from a given language into a different language."
-                )(
-                    "fromLanguage".argument(
-                        "Language".type,
-                        description = "The original language that `text` is provided in."
-                    ),
-                    "toLanguage".argument(
-                        "Language".type,
-                        description = "The translated language to be returned."
-                    ),
-                    "text".argument("String".type, description = "The text to be translated.")
-                )
-            ),
-            EnumTypeDefinition(
-                "The set of languages supported by `translate`.", Name("Language"), enumValues = listOf(
-                    EnumValueDefinition("English", Name("EN")),
-                    EnumValueDefinition("French", Name("FR")),
-                    EnumValueDefinition("Chinese", Name("CH")),
-                )
+        """
+                .trimIndent()
+        val res = parseGraphQlSchemaDocument(doc).getOrFail()
+        val expected =
+            typeSystemDocumentOf(
+                SchemaDefinition(
+                    "A simple GraphQL schema which is well described.",
+                    rootOperationTypeDefinitions =
+                        listOf(RootOperationTypeDefinition(OperationType.QUERY, "Query".type)),
+                ),
+                "Query".type("Root type for all your query operations.")(
+                    "translate"
+                        .fieldDefinition(
+                            "String".type,
+                            "Translates a string from a given language into a different language.",
+                        )(
+                        "fromLanguage"
+                            .argument(
+                                "Language".type,
+                                description = "The original language that `text` is provided in.",
+                            ),
+                        "toLanguage"
+                            .argument(
+                                "Language".type,
+                                description = "The translated language to be returned.",
+                            ),
+                        "text".argument("String".type, description = "The text to be translated."),
+                    )
+                ),
+                EnumTypeDefinition(
+                    "The set of languages supported by `translate`.",
+                    Name("Language"),
+                    enumValues =
+                        listOf(
+                            EnumValueDefinition("English", Name("EN")),
+                            EnumValueDefinition("French", Name("FR")),
+                            EnumValueDefinition("Chinese", Name("CH")),
+                        ),
+                ),
             )
-        )
         assertEquals(expected, res)
     }
 
     @Test
     // 3.3.1 Root Operation Types
     fun example40() {
-        val doc = """
+        val doc =
+            """
             schema { query: MyQueryRootType mutation: MyMutationRootType }
             type MyQueryRootType { someField: String }
             type MyMutationRootType { setSomeField(to: String): String }
-        """.trimIndent()
-        val res = parseGraphQlDocument(doc).getOrFail()
-        val expected = listOf(
-            SchemaDefinition(
-                rootOperationTypeDefinitions = listOf(
-                    RootOperationTypeDefinition(OperationType.QUERY, "MyQueryRootType".type),
-                    RootOperationTypeDefinition(OperationType.MUTATION, "MyMutationRootType".type)
-                )
-            ),
-            "MyQueryRootType".type(null)(
-                "someField".fieldDefinition("String".type)
-            ),
-            "MyMutationRootType".type(null)(
-                "setSomeField".fieldDefinition("String".type)("to".argument("String".type))
-            ),
-        )
+            """
+                .trimIndent()
+        val res = parseGraphQlSchemaDocument(doc).getOrFail()
+        val expected =
+            typeSystemDocumentOf(
+                SchemaDefinition(
+                    rootOperationTypeDefinitions =
+                        listOf(
+                            RootOperationTypeDefinition(
+                                OperationType.QUERY,
+                                "MyQueryRootType".type,
+                            ),
+                            RootOperationTypeDefinition(
+                                OperationType.MUTATION,
+                                "MyMutationRootType".type,
+                            ),
+                        )
+                ),
+                "MyQueryRootType".type(null)("someField".fieldDefinition("String".type)),
+                "MyMutationRootType".type(null)(
+                    "setSomeField".fieldDefinition("String".type)("to".argument("String".type))
+                ),
+            )
         assertEquals(expected, res)
     }
 
     private fun <A> Either<ParseError, A>.getOrFail() = getOrElse {
         fail("Failed to parse document at ${it.offset}: $it")
     }
-
 }
-
