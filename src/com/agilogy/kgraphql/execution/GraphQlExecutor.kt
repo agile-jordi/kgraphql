@@ -1,6 +1,7 @@
 package com.agilogy.kgraphql.execution
 
 import arrow.core.Either
+import arrow.core.getOrElse
 import arrow.core.raise.either
 import arrow.core.toNonEmptyListOrThrow
 import com.agilogy.kgraphql.ExecutableDocument
@@ -67,31 +68,48 @@ object GraphQlExecutor {
     fun coerceVariableValues(
         operation: OperationDefinition,
         variableValues: Map<Name, Value>,
-    ): Either<CoerceVariableValuesError, Map<Name, Value>> = either {
-        val coercedVariables = mutableMapOf<Name, Value>()
-        val variableDefinitions = operation.variableDefinitions
-        variableDefinitions.forEach { variableDefinition ->
+    ): Either<GraphQlExecutionError, Map<Name, Value>> = either {
+        operation.variableDefinitions.associate { variableDefinition ->
             val variableName = variableDefinition.variable.name
             val variableType = variableDefinition.type
+            val defaultValue = variableDefinition.defaultValue
             require(variableType.isInput) {
                 "Expected variable $variableName to be of an input type but it is of type $variableType"
             }
-            val defaultValue = variableDefinition.defaultValue
             val valueFromVariables = variableValues[variableName]
-            if (valueFromVariables == null && defaultValue != null) {
-                coercedVariables[variableName] = defaultValue
-            } else if (variableType is NonNullType && valueFromVariables == null) {
-                raise(MissingVariableValue(variableName))
-            } else if (valueFromVariables != null) {
-                if (valueFromVariables == NullValue) {
-                    coercedVariables[variableName] = valueFromVariables
-                } else {
-                    val coercedValue = variableType.coerce(valueFromVariables)
-                    coercedVariables[variableName] = coercedValue
+
+            val coercedResult =
+                coerceValue(valueFromVariables, defaultValue, variableType).getOrElse {
+                    raise(ResolveVariableError(variableName, it))
                 }
-            }
+            variableDefinition.variable.name to coercedResult
         }
-        coercedVariables
+    }
+
+    sealed interface CoerceValueError
+
+    data object MissingValueError : CoerceValueError
+
+    data object UnexpectedNullValueError : CoerceValueError
+
+    private fun coerceValue(
+        providedValue: Value?,
+        defaultValue: Value?,
+        type: Type,
+    ): Either<CoerceValueError, Value> = either {
+        val result = providedValue ?: defaultValue ?: NullValue
+        if (type is NonNullType && result == NullValue) {
+            if (providedValue == null) raise(MissingValueError) else raise(UnexpectedNullValueError)
+        }
+        val coercedResult =
+            if (providedValue == null) {
+                result
+            } else if (result == NullValue) {
+                result
+            } else {
+                type.coerce(providedValue)
+            }
+        coercedResult
     }
 
     // TODO
@@ -242,38 +260,21 @@ object GraphQlExecutor {
         field: Field,
         variableValues: Map<Name, Value>,
     ): Either<GraphQlExecutionError, Map<Name, Value>> = either {
-        val coercedValues = mutableMapOf<Name, Value>()
-        val argumentValues = field.arguments
-        val fieldName = field.name
-        val argumentDefinitions = objectType.field(fieldName)?.arguments ?: emptyList()
-        argumentDefinitions.forEach { argumentDefinition ->
+        // TODO raise or throw instead of emptyList()?
+        val argumentDefinitions = objectType.field(field.name)?.arguments ?: emptyList()
+        argumentDefinitions.associate { argumentDefinition ->
             val argumentName = argumentDefinition.name
-            val argumentType = argumentDefinition.type
-            val defaultValue = argumentDefinition.defaultValue
-            val hasValue = argumentValues.containsKey(argumentName)
-            val argumentValue = argumentValues[argumentName]
             val value =
-                if (argumentValue is Variable) {
-                    val variableName = argumentValue.name
-                    variableValues[variableName]
-                } else argumentValue
-            if (value == null && defaultValue != null) {
-                coercedValues[argumentName] = defaultValue
-            } else if (argumentType is NonNullType && !hasValue) {
-                raise(MissingArgumentValue(objectType.name, fieldName, argumentName))
-            } else if (value != null) {
-                if (value == NullValue) {
-                    coercedValues[argumentName] = value
-                } else if (argumentValue is Variable) {
-                    coercedValues[argumentName] = argumentType.coerce(value)
-                } else {
-                    // TODO: Coerce value
-                    // https://spec.graphql.org/October2021/#CoerceArgumentValues() (5.j.iii)
-                    coercedValues[argumentName] = argumentType.coerce(value)
+                when (val av = field.arguments[argumentName]) {
+                    is Value -> av
+                    is Variable -> variableValues[av.name]
+                    null -> null
                 }
-            }
+            val coercedResult =
+                coerceValue(value, argumentDefinition.defaultValue, argumentDefinition.type)
+                    .getOrElse { raise(ResolveArgumentError(argumentName, it)) }
+            argumentName to coercedResult
         }
-        coercedValues
     }
 
     // 6.4.2 Value Resolution https://spec.graphql.org/October2021/#ResolveFieldValue()
@@ -298,8 +299,8 @@ object GraphQlExecutor {
         variableValues: Map<Name, Value>,
     ): Either<GraphQlExecutionError, Value> = either {
         if (fieldType is NonNullType) {
-            val innerType = fieldType.ofType
-            val completedResult = completeValue(innerType, fields, result, variableValues).bind()
+            val completedResult =
+                completeValue(fieldType.ofType, fields, result, variableValues).bind()
             if (completedResult == NullValue) raise(UnexpectedNullError(fieldType))
             completedResult
         } else if (result == NullValue) {
@@ -309,10 +310,9 @@ object GraphQlExecutor {
                 is NonNullType -> throw IllegalStateException("Unreachable")
                 is ListType -> {
                     if (result !is ListValue) raise(UnexpectedSingleValue(result))
-                    val innerType = fieldType.ofType
                     ListValue(
                         result.values.map { value ->
-                            completeValue(innerType, fields, value, variableValues).bind()
+                            completeValue(fieldType.ofType, fields, value, variableValues).bind()
                         }
                     )
                 }
@@ -366,7 +366,11 @@ data class UnexpectedSingleValue(val value: Value) : GraphQlExecutionError
 
 sealed interface CoerceVariableValuesError : GraphQlExecutionError
 
-data class MissingVariableValue(val name: Name) : CoerceVariableValuesError
+data class ResolveArgumentError(val name: Name, val error: GraphQlExecutor.CoerceValueError) :
+    CoerceVariableValuesError
+
+data class ResolveVariableError(val name: Name, val error: GraphQlExecutor.CoerceValueError) :
+    CoerceVariableValuesError
 
 data class MissingArgumentValue(val objectName: Name, val fieldName: Name, val argumentName: Name) :
     CoerceVariableValuesError
