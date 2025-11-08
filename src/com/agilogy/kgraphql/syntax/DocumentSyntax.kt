@@ -214,7 +214,9 @@ fun String.directive(vararg arguments: Pair<String, Value>) =
 fun String.fieldDefinition(type: Type, description: String? = null): FieldDefinition =
     FieldDefinition(description, Name(this), type = type)
 
-operator fun FieldDefinition.invoke(vararg inputValueDefinition: InputValueDefinition): FieldDefinition {
+operator fun FieldDefinition.invoke(
+    vararg inputValueDefinition: InputValueDefinition
+): FieldDefinition {
     require(arguments.isEmpty()) { "Field already has arguments" }
     return copy(arguments = inputValueDefinition.toList())
 }
@@ -236,7 +238,7 @@ data class TypeBuilder(
     val namedType: NamedType,
     val description: String? = null,
     val directves: List<Directive> = emptyList(),
-    val implements: List<NamedType> = emptyList()
+    val implements: List<NamedType> = emptyList(),
 ) {
     fun implements(vararg interfaces: NamedType): TypeBuilder {
         require(implements.isEmpty()) { "Type already implements interfaces" }
@@ -246,7 +248,14 @@ data class TypeBuilder(
 
 fun String.type(description: String?) = TypeBuilder(NamedType(Name(this)), description)
 
-fun NamedType.directives(vararg directives: Directive) = TypeBuilder(this, directves = directives.toList())
+fun NamedType.directives(vararg directives: Directive) =
+    TypeBuilder(this, directves = directives.toList())
 
-operator fun TypeBuilder.invoke(vararg fields: FieldDefinition) =
-    ObjectTypeDefinition(description, namedType.name, implements, directves, fields.toList())
+operator fun TypeBuilder.invoke(fieldsH: FieldDefinition, vararg fieldsT: FieldDefinition) =
+    ObjectTypeDefinition(
+        description,
+        namedType.name,
+        implements,
+        directves,
+        nonEmptyListOf(fieldsH, *fieldsT),
+    )

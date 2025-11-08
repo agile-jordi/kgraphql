@@ -8,11 +8,14 @@ import kotlin.jvm.JvmInline
 
 // 2.2 Document
 
-typealias Document = List<Definition>
+abstract class Document {
+    abstract val definitions: NonEmptyList<Definition>
+}
 
 sealed interface Definition
 
-typealias ExecutableDocument = List<ExecutableDefinition>
+data class ExecutableDocument(override val definitions: NonEmptyList<ExecutableDefinition>) :
+    Document()
 
 sealed interface ExecutableDefinition : Definition
 
@@ -32,8 +35,7 @@ data class TypedOperationDefinition(
     val directives: List<Directive> = emptyList(),
 ) : OperationDefinition
 
-@JvmInline
-value class Name(val value: String)
+@JvmInline value class Name(val value: String)
 
 enum class OperationType(val label: String) {
     QUERY("query"),
@@ -122,7 +124,27 @@ data class VariableDefinition(
 
 // 2.11 Type References
 
-sealed interface Type
+sealed interface Type {
+
+    // https://spec.graphql.org/October2021/#sec-Input-and-Output-Types
+    context(document: TypeSystemDocument)
+    val isOutput: Boolean
+        get() =
+            when (this) {
+                is NonNullType -> ofType.isOutput
+                is ListType -> ofType.isOutput
+                is NamedType -> document.type(name)?.isOutput ?: false
+            }
+
+    context(document: TypeSystemDocument)
+    val isInput: Boolean
+        get() =
+            when (this) {
+                is NonNullType -> ofType.isOutput
+                is ListType -> ofType.isOutput
+                is NamedType -> document.type(name)?.isOutput ?: false
+            }
+}
 
 sealed interface NullableType : Type
 
@@ -140,7 +162,53 @@ data class Directive(val name: Name, val arguments: Map<Name, Value> = emptyMap(
 
 // 3. Type System
 
-typealias TypeSystemDocument = List<TypeSystemDefinition>
+data class TypeSystemDocument(
+    override val definitions: NonEmptyList<TypeSystemDefinitionOrExtension>
+) : Document() {
+    val types: List<TypeDefinition> by lazy { definitions.filterIsInstance<TypeDefinition>() }
+
+    // TODO: Add introspection built-in types
+    val allTypes: List<TypeDefinition> by lazy { types + ScalarTypeDefinition.builtInScalars }
+
+    val directives by lazy { definitions.filterIsInstance<DirectiveDefinition>() }
+
+    val schemaDefinition: SchemaDefinition by lazy {
+        schemaDefinitions.firstOrNull()
+            ?: throw IllegalArgumentException(
+                "No schema definition found and no default root operation types"
+            )
+    }
+
+    fun type(name: Name): TypeDefinition? = types.find { it.name == name }
+}
+
+internal val TypeSystemDocument.schemaDefinitions: List<SchemaDefinition>
+    get() =
+        definitions.filterIsInstance<SchemaDefinition>().ifEmpty {
+            listOfNotNull(defaultRootOperationTypesSchema())
+        }
+
+internal fun TypeSystemDocument.defaultRootOperationTypesSchema(): SchemaDefinition? = run {
+    val query =
+        types
+            .find { it is ObjectTypeDefinition && it.name.value == "Query" }
+            ?.let { RootOperationTypeDefinition(OperationType.QUERY, NamedType(it.name)) }
+    val mutation =
+        types
+            .find { it is ObjectTypeDefinition && it.name.value == "Mutation" }
+            ?.let { RootOperationTypeDefinition(OperationType.MUTATION, NamedType(it.name)) }
+    val subscription =
+        types
+            .find { it is ObjectTypeDefinition && it.name.value == "Subscription" }
+            ?.let { RootOperationTypeDefinition(OperationType.SUBSCRIPTION, NamedType(it.name)) }
+    // https://spec.graphql.org/October2021/#sec-Root-Operation-Types
+    // The query root operation type must be provided.
+    query?.let {
+        SchemaDefinition(
+            rootOperationTypeDefinitions = listOfNotNull(query, mutation, subscription)
+        )
+    }
+}
 
 sealed interface TypeSystemDefinition : TypeSystemDefinitionOrExtension
 
@@ -156,8 +224,7 @@ sealed interface TypeSystemExtension : TypeSystemDefinitionOrExtension
 
 // 3.2. Descriptions
 
-@JvmInline
-value class Description(val value: String)
+@JvmInline value class Description(val value: String)
 
 // 3.3. Schema
 
@@ -165,7 +232,15 @@ data class SchemaDefinition(
     val description: String? = null,
     val directives: Directives = emptyList(),
     val rootOperationTypeDefinitions: List<RootOperationTypeDefinition> = emptyList(),
-) : TypeSystemDefinition
+) : TypeSystemDefinition {
+    val queryType: NamedType =
+        rootOperationTypeDefinitions.find { it.operation == OperationType.QUERY }?.type
+            ?: throw IllegalArgumentException("Missing query root operation definition")
+    val mutationType: NamedType? =
+        rootOperationTypeDefinitions.find { it.operation == OperationType.QUERY }?.type
+    val subscriptionType: NamedType? =
+        rootOperationTypeDefinitions.find { it.operation == OperationType.QUERY }?.type
+}
 
 data class RootOperationTypeDefinition(val operation: OperationType, val type: NamedType)
 
@@ -178,7 +253,33 @@ data class SchemaExtension(
 
 // 3.4. Types
 
-sealed interface TypeDefinition : TypeSystemDefinition
+sealed interface TypeDefinition : TypeSystemDefinition {
+    val name: Name
+    val description: String?
+    val directives: List<Directive>
+
+    val isInput: Boolean
+        get() =
+            when (this) {
+                is ScalarTypeDefinition,
+                is EnumTypeDefinition,
+                is InputObjectTypeDefinition -> true
+                is InterfaceTypeDefinition,
+                is ObjectTypeDefinition,
+                is UnionTypeDefinition -> true
+            }
+
+    val isOutput: Boolean
+        get() =
+            when (this) {
+                is InputObjectTypeDefinition -> false
+                is EnumTypeDefinition,
+                is InterfaceTypeDefinition,
+                is ObjectTypeDefinition,
+                is ScalarTypeDefinition,
+                is UnionTypeDefinition -> true
+            }
+}
 
 // 3.4.3 Type extensions
 
@@ -187,9 +288,9 @@ sealed interface TypeExtension : TypeSystemExtension
 // 3.5. Scalars
 
 data class ScalarTypeDefinition(
-    val description: String? = null,
-    val name: Name,
-    val directives: Directives = emptyList(),
+    override val description: String? = null,
+    override val name: Name,
+    override val directives: Directives = emptyList(),
 ) : TypeDefinition {
     companion object {
         val Int = ScalarTypeDefinition(name = Name("Int"))
@@ -208,12 +309,15 @@ data class ScalarTypeExtension(val name: Name, val directives: List<Directive> =
 
 // 3.6 Objects
 data class ObjectTypeDefinition(
-    val description: String? = null,
-    val name: Name,
+    override val description: String? = null,
+    override val name: Name,
     val implementsInterfaces: List<NamedType> = emptyList(),
-    val directives: List<Directive> = emptyList(),
-    val fields: List<FieldDefinition> = emptyList(),
-) : TypeDefinition
+    override val directives: List<Directive> = emptyList(),
+    val fields: NonEmptyList<FieldDefinition>,
+) : TypeDefinition {
+
+    fun field(name: Name): FieldDefinition? = fields.find { it.name == name }
+}
 
 data class FieldDefinition(
     val description: String? = null,
@@ -243,11 +347,11 @@ data class ObjectTypeExtension(
 // 3.7. Interfaces
 
 data class InterfaceTypeDefinition(
-    val description: String? = null,
-    val name: Name,
+    override val description: String? = null,
+    override val name: Name,
     val implementsInterfaces: List<NamedType> = emptyList(),
-    val directives: List<Directive> = emptyList(),
-    val fields: List<FieldDefinition> = emptyList(),
+    override val directives: List<Directive> = emptyList(),
+    val fields: NonEmptyList<FieldDefinition>,
 ) : TypeDefinition
 
 // 3.7.1 Interface Extensions
@@ -262,10 +366,10 @@ data class InterfaceTypeExtension(
 // 3.8 Unions
 
 data class UnionTypeDefinition(
-    val description: String? = null,
-    val name: Name,
-    val directives: List<Directive> = emptyList(),
-    val memberTypes: List<NamedType> = emptyList(),
+    override val description: String? = null,
+    override val name: Name,
+    override val directives: List<Directive> = emptyList(),
+    val memberTypes: NonEmptyList<NamedType>,
 ) : TypeDefinition
 
 // 3.8.1 Union Extensions
@@ -279,10 +383,10 @@ data class UnionTypeExtension(
 // 3.9 Enums
 
 data class EnumTypeDefinition(
-    val description: String? = null,
-    val name: Name,
-    val directives: List<Directive> = emptyList(),
-    val enumValues: List<EnumValueDefinition> = emptyList(),
+    override val description: String? = null,
+    override val name: Name,
+    override val directives: List<Directive> = emptyList(),
+    val enumValues: List<EnumValueDefinition>,
 ) : TypeDefinition
 
 data class EnumValueDefinition(
@@ -302,9 +406,9 @@ data class EnumTypeExtension(
 // 3.10 Input Objects
 
 data class InputObjectTypeDefinition(
-    val description: String? = null,
-    val name: Name,
-    val directives: List<Directive> = emptyList(),
+    override val description: String? = null,
+    override val name: Name,
+    override val directives: List<Directive> = emptyList(),
     val inputFields: List<InputValueDefinition> = emptyList(),
 ) : TypeDefinition
 

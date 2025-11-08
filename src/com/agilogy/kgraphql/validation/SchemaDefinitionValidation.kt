@@ -1,0 +1,56 @@
+package com.agilogy.kgraphql.validation
+
+import com.agilogy.kgraphql.NamedType
+import com.agilogy.kgraphql.ObjectTypeDefinition
+import com.agilogy.kgraphql.OperationType
+import com.agilogy.kgraphql.RootOperationTypeDefinition
+import com.agilogy.kgraphql.SchemaDefinition
+import com.agilogy.kgraphql.TypeSystemDocument
+
+context(document: TypeSystemDocument)
+fun SchemaDefinition.validate(): List<SchemaDefinitionValidationError> =
+    listOfNotNull(
+            rootOperationTypeDefinitions
+                .filter { it.operation == OperationType.QUERY }
+                .takeIf { it.isEmpty() }
+                ?.let { listOf(MissingQueryRootType(this)) },
+            rootOperationTypeDefinitions
+                .groupBy { it.operation }
+                .filter { it.value.size > 1 }
+                .map { (operation, definitions) ->
+                    MultipleRootTypes(operation, definitions.map { it.type })
+                },
+            rootOperationTypeDefinitions
+                .groupBy { it.type }
+                .filter { it.value.size > 1 }
+                .map { (name, definitions) ->
+                    CoincidingTypesInDifferentOperations(name, definitions.map { it.operation })
+                },
+            rootOperationTypeDefinitions
+                .filter { document.type(it.type.name) == null }
+                .map { MissingTypeNameInRootOperationTypeDefinition(it) },
+            rootOperationTypeDefinitions
+                .filter { document.type(it.type.name) !is ObjectTypeDefinition? }
+                .map { RootOperationTypeDefinitionMustBeObject(it) },
+        )
+        .flatten()
+
+sealed interface SchemaDefinitionValidationError : DocumentValidationError
+
+data class MissingQueryRootType(val schema: SchemaDefinition) :
+    DocumentValidationErrorBase("3.3.1"), SchemaDefinitionValidationError
+
+data class MultipleRootTypes(val operation: OperationType, val types: List<NamedType>) :
+    DocumentValidationErrorBase("3.3.1"), SchemaDefinitionValidationError
+
+data class CoincidingTypesInDifferentOperations(
+    val type: NamedType,
+    val operations: List<OperationType>,
+) : DocumentValidationErrorBase("3.3.1"), SchemaDefinitionValidationError
+
+data class MissingTypeNameInRootOperationTypeDefinition(
+    val definition: RootOperationTypeDefinition
+) : DocumentValidationErrorBase("3.3.1"), SchemaDefinitionValidationError
+
+data class RootOperationTypeDefinitionMustBeObject(val definition: RootOperationTypeDefinition) :
+    DocumentValidationErrorBase("3.3.1"), SchemaDefinitionValidationError
