@@ -473,9 +473,8 @@ class ParseGraphQlExecutableDocumentTest {
         val expected =
             typeSystemDocumentOf(
                 SchemaDefinition(
-                    "A simple GraphQL schema which is well described.",
-                    rootOperationTypeDefinitions =
-                        listOf(RootOperationTypeDefinition(OperationType.QUERY, "Query".type)),
+                    listOf(RootOperationTypeDefinition(OperationType.QUERY, "Query".type)),
+                    description = "A simple GraphQL schema which is well described.",
                 ),
                 "Query".type("Root type for all your query operations.")(
                     "translate"
@@ -497,14 +496,14 @@ class ParseGraphQlExecutableDocumentTest {
                     )
                 ),
                 EnumTypeDefinition(
-                    "The set of languages supported by `translate`.",
                     Name("Language"),
                     enumValues =
                         listOf(
-                            EnumValueDefinition("English", Name("EN")),
-                            EnumValueDefinition("French", Name("FR")),
-                            EnumValueDefinition("Chinese", Name("CH")),
+                            EnumValueDefinition(Name("EN"), description = "English"),
+                            EnumValueDefinition(Name("FR"), description = "French"),
+                            EnumValueDefinition(Name("CH"), description = "Chinese"),
                         ),
+                    description = "The set of languages supported by `translate`.",
                 ),
             )
         assertEquals(expected, res)
@@ -524,17 +523,13 @@ class ParseGraphQlExecutableDocumentTest {
         val expected =
             typeSystemDocumentOf(
                 SchemaDefinition(
-                    rootOperationTypeDefinitions =
-                        listOf(
-                            RootOperationTypeDefinition(
-                                OperationType.QUERY,
-                                "MyQueryRootType".type,
-                            ),
-                            RootOperationTypeDefinition(
-                                OperationType.MUTATION,
-                                "MyMutationRootType".type,
-                            ),
-                        )
+                    listOf(
+                        RootOperationTypeDefinition(OperationType.QUERY, "MyQueryRootType".type),
+                        RootOperationTypeDefinition(
+                            OperationType.MUTATION,
+                            "MyMutationRootType".type,
+                        ),
+                    )
                 ),
                 "MyQueryRootType".type(null)("someField".fieldDefinition("String".type)),
                 "MyMutationRootType".type(null)(

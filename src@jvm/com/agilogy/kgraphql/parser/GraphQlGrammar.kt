@@ -167,7 +167,7 @@ object GraphQlGrammar : Grammar<ExecutableDocument>() {
             ::directives.ref *
             selectionSet map
             { (fragmentName, on, directives, selectionSet) ->
-                FragmentDefinition(fragmentName, on, directives, selectionSet)
+                FragmentDefinition(fragmentName, on, selectionSet, directives)
             }
 
     private val fragmentName by
@@ -182,7 +182,7 @@ object GraphQlGrammar : Grammar<ExecutableDocument>() {
     private val inlineFragment: Parser<InlineFragment> by
         -spread * typeCondition.opt * ::directives.ref * ::selectionSet.ref map
             { (on, directives, selectionSet) ->
-                InlineFragment(on, directives, selectionSet)
+                InlineFragment(on, selectionSet, directives)
             }
 
     // 2.9 https://spec.graphql.org/October2021/#sec-Input-Values
@@ -301,11 +301,7 @@ object GraphQlGrammar : Grammar<ExecutableDocument>() {
             ::rootOperationTypeDefinition.oneOrMore *
             -rbrace map
             { (description, directives, rootOperationTypes) ->
-                SchemaDefinition(
-                    description = description,
-                    directives = directives,
-                    rootOperationTypeDefinitions = rootOperationTypes,
-                )
+                SchemaDefinition(rootOperationTypes, directives, description)
             }
 
     private val rootOperationTypeDefinition by
@@ -322,7 +318,7 @@ object GraphQlGrammar : Grammar<ExecutableDocument>() {
             directives *
             (-lbrace * ::rootOperationTypeDefinition.oneOrMore * -rbrace).opt map
             { (directives, rootOperationTypes) ->
-                SchemaExtension(directives, rootOperationTypes ?: emptyList())
+                SchemaExtension(rootOperationTypes ?: emptyList(), directives)
             }
 
     // 3.4 Types https://spec.graphql.org/October2021/#sec-Types
@@ -351,7 +347,7 @@ object GraphQlGrammar : Grammar<ExecutableDocument>() {
     private val scalarTypeDefinition: Parser<ScalarTypeDefinition> by
         description.opt * -literalToken("scalar") * name * directives map
             { (description, name, directives) ->
-                ScalarTypeDefinition(description, name, directives)
+                ScalarTypeDefinition(name, directives, description)
             }
 
     private val scalarTypeExtension: Parser<TypeExtension> by
@@ -371,11 +367,11 @@ object GraphQlGrammar : Grammar<ExecutableDocument>() {
             ::fieldsDefinition.ref map
             { (description, name, interfaces, directives, fields) ->
                 ObjectTypeDefinition(
-                    description,
                     name,
                     interfaces ?: emptyList(),
-                    directives,
                     fields,
+                    directives,
+                    description,
                 )
             }
 
@@ -387,7 +383,7 @@ object GraphQlGrammar : Grammar<ExecutableDocument>() {
     val fieldDefinition by
         description.opt * name * ::argumentsDefinition.opt * -colon * type * directives map
             { (description, name, arguments, type, directives) ->
-                FieldDefinition(description, name, arguments ?: emptyList(), type, directives)
+                FieldDefinition(name, type, arguments ?: emptyList(), directives, description)
             }
 
     // 3.6.1
@@ -397,7 +393,7 @@ object GraphQlGrammar : Grammar<ExecutableDocument>() {
     private val inputValueDefinition by
         description.opt * name * -colon * ::type.ref * defaultValue.opt * directives map
             { (description, name, type, defaultValue, directives) ->
-                InputValueDefinition(description, name, type, defaultValue, directives)
+                InputValueDefinition(name, type, defaultValue, directives, description)
             }
 
     // 3.9 Enums
@@ -405,7 +401,7 @@ object GraphQlGrammar : Grammar<ExecutableDocument>() {
     private val enumTypeDefinition by
         description.opt * -literalToken("enum") * name * directives * ::enumValuesDefinition.opt map
             { (description, name, directives, values) ->
-                EnumTypeDefinition(description, name, directives, values ?: emptyList())
+                EnumTypeDefinition(name, values ?: emptyList(), directives, description)
             }
 
     private val enumValuesDefinition by -lbrace * ::enumValueDefinition.oneOrMore * -rbrace
@@ -413,7 +409,7 @@ object GraphQlGrammar : Grammar<ExecutableDocument>() {
     private val enumValueDefinition by
         description.opt * enumValue * ::directives.ref map
             { (description, values, directives) ->
-                EnumValueDefinition(description, values.name, directives)
+                EnumValueDefinition(values.name, directives, description)
             }
 
     // 3.13 Directives

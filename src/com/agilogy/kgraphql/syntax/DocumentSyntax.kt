@@ -140,8 +140,8 @@ data class FragmentDefinitionBuilder(
         FragmentDefinition(
             name,
             typeCondition,
-            directives,
             SelectionSet(nonEmptyListOf(selectionHead, *selectionTail)),
+            directives,
         )
 }
 
@@ -161,8 +161,8 @@ class InlineFragmentBuilder(val typeCondition: NamedType?, val directives: List<
     operator fun invoke(selectionHead: Selection, vararg selectionTail: Selection): InlineFragment =
         InlineFragment(
             typeCondition,
-            directives,
             selectionSet = SelectionSet(nonEmptyListOf(selectionHead, *selectionTail)),
+            directives,
         )
 }
 
@@ -216,7 +216,7 @@ fun String.directive(vararg arguments: Pair<String, Value>) =
     Directive(Name(this), arguments.associate { (k, v) -> Name(k) to v })
 
 fun String.fieldDefinition(type: Type, description: String? = null): FieldDefinition =
-    FieldDefinition(description, Name(this), type = type)
+    FieldDefinition(Name(this), type, description = description)
 
 operator fun FieldDefinition.invoke(
     vararg inputValueDefinition: InputValueDefinition
@@ -231,7 +231,7 @@ fun FieldDefinition.directives(vararg directives: Directive): FieldDefinition {
 }
 
 fun String.argument(type: Type, default: Value? = null, description: String? = null) =
-    InputValueDefinition(description, Name(this), type, default)
+    InputValueDefinition(Name(this), type, default, description = description)
 
 infix fun InputValueDefinition.default(value: Value): InputValueDefinition {
     require(this.defaultValue == null) { "Input value already has a default value" }
@@ -257,11 +257,11 @@ fun NamedType.directives(vararg directives: Directive) =
 
 operator fun TypeBuilder.invoke(fieldsH: FieldDefinition, vararg fieldsT: FieldDefinition) =
     ObjectTypeDefinition(
-        description,
         namedType.name,
         implements,
-        directves,
         nonEmptyListOf(fieldsH, *fieldsT),
+        directves,
+        description,
     )
 
 fun executableDocumentOf(

@@ -79,8 +79,8 @@ typealias FragmentName = Name
 data class FragmentDefinition(
     val name: FragmentName,
     val typeCondition: NamedType,
-    val directives: List<Directive> = emptyList(),
     val selectionSet: SelectionSet,
+    val directives: List<Directive> = emptyList(),
 ) : ExecutableDefinition {
     init {
         require(name != Name("on"))
@@ -89,8 +89,8 @@ data class FragmentDefinition(
 
 data class InlineFragment(
     val typeCondition: NamedType? = null,
-    val directives: List<Directive> = emptyList(),
     val selectionSet: SelectionSet,
+    val directives: List<Directive> = emptyList(),
 ) : Selection
 
 // 2.9 Input Values - Arguments and Values
@@ -208,11 +208,7 @@ internal fun TypeSystemDocument.defaultRootOperationTypesSchema(): SchemaDefinit
             ?.let { RootOperationTypeDefinition(OperationType.SUBSCRIPTION, NamedType(it.name)) }
     // https://spec.graphql.org/October2021/#sec-Root-Operation-Types
     // The query root operation type must be provided.
-    query?.let {
-        SchemaDefinition(
-            rootOperationTypeDefinitions = listOfNotNull(query, mutation, subscription)
-        )
-    }
+    query?.let { SchemaDefinition(listOfNotNull(query, mutation, subscription)) }
 }
 
 sealed interface TypeSystemDefinition : TypeSystemDefinitionOrExtension
@@ -229,14 +225,12 @@ sealed interface TypeSystemExtension : TypeSystemDefinitionOrExtension
 
 // 3.2. Descriptions
 
-@JvmInline value class Description(val value: String)
-
 // 3.3. Schema
 
 data class SchemaDefinition(
-    val description: String? = null,
-    val directives: Directives = emptyList(),
     val rootOperationTypeDefinitions: List<RootOperationTypeDefinition> = emptyList(),
+    val directives: Directives = emptyList(),
+    val description: String? = null,
 ) : TypeSystemDefinition {
     val queryType: NamedType =
         rootOperationTypeDefinitions.find { it.operation == OperationType.QUERY }?.type
@@ -252,8 +246,8 @@ data class RootOperationTypeDefinition(val operation: OperationType, val type: N
 // 3.3.2 Schema extension
 
 data class SchemaExtension(
-    val directives: List<Directive>? = null,
     val rootOperationTypeDefinitions: List<RootOperationTypeDefinition>? = null,
+    val directives: List<Directive>? = null,
 ) : TypeSystemExtension
 
 // 3.4. Types
@@ -295,16 +289,16 @@ sealed interface TypeExtension : TypeSystemExtension
 sealed interface PrimitiveTypeDefinition : TypeDefinition
 
 data class ScalarTypeDefinition(
-    override val description: String? = null,
     override val name: Name,
     override val directives: Directives = emptyList(),
+    override val description: String? = null,
 ) : PrimitiveTypeDefinition {
     companion object {
-        val Int = ScalarTypeDefinition(name = Name("Int"))
-        val Float = ScalarTypeDefinition(name = Name("Float"))
-        val String = ScalarTypeDefinition(name = Name("String"))
-        val Boolean = ScalarTypeDefinition(name = Name("Boolean"))
-        val ID = ScalarTypeDefinition(name = Name("ID"))
+        val Int = ScalarTypeDefinition(Name("Int"))
+        val Float = ScalarTypeDefinition(Name("Float"))
+        val String = ScalarTypeDefinition(Name("String"))
+        val Boolean = ScalarTypeDefinition(Name("Boolean"))
+        val ID = ScalarTypeDefinition(Name("ID"))
         val builtInScalars = setOf(Int, Float, String, Boolean, ID)
     }
 }
@@ -316,30 +310,30 @@ data class ScalarTypeExtension(val name: Name, val directives: List<Directive> =
 
 // 3.6 Objects
 data class ObjectTypeDefinition(
-    override val description: String? = null,
     override val name: Name,
     val implementsInterfaces: List<NamedType> = emptyList(),
-    override val directives: List<Directive> = emptyList(),
     val fields: NonEmptyList<FieldDefinition>,
+    override val directives: List<Directive> = emptyList(),
+    override val description: String? = null,
 ) : TypeDefinition {
 
     fun field(name: Name): FieldDefinition? = fields.find { it.name == name }
 }
 
 data class FieldDefinition(
-    val description: String? = null,
     val name: Name,
-    val arguments: List<InputValueDefinition> = emptyList(),
     val type: Type,
+    val arguments: List<InputValueDefinition> = emptyList(),
     val directives: List<Directive> = emptyList(),
+    val description: String? = null,
 )
 
 data class InputValueDefinition(
-    val description: String? = null,
     val name: Name,
     val type: Type,
     val defaultValue: Value? = null,
     val directives: List<Directive> = emptyList(),
+    val description: String? = null,
 )
 
 // 3.6.3 Object Extensions
@@ -354,11 +348,11 @@ data class ObjectTypeExtension(
 // 3.7. Interfaces
 
 data class InterfaceTypeDefinition(
-    override val description: String? = null,
     override val name: Name,
+    val fields: NonEmptyList<FieldDefinition>,
     val implementsInterfaces: List<NamedType> = emptyList(),
     override val directives: List<Directive> = emptyList(),
-    val fields: NonEmptyList<FieldDefinition>,
+    override val description: String? = null,
 ) : TypeDefinition
 
 // 3.7.1 Interface Extensions
@@ -373,58 +367,58 @@ data class InterfaceTypeExtension(
 // 3.8 Unions
 
 data class UnionTypeDefinition(
-    override val description: String? = null,
     override val name: Name,
-    override val directives: List<Directive> = emptyList(),
     val memberTypes: NonEmptyList<NamedType>,
+    override val directives: List<Directive> = emptyList(),
+    override val description: String? = null,
 ) : TypeDefinition
 
 // 3.8.1 Union Extensions
 
 data class UnionTypeExtension(
     val name: Name,
-    val directives: List<Directive>? = null,
     val memberTypes: List<NamedType>? = null,
+    val directives: List<Directive>? = null,
 ) : TypeExtension
 
 // 3.9 Enums
 
 data class EnumTypeDefinition(
-    override val description: String? = null,
     override val name: Name,
-    override val directives: List<Directive> = emptyList(),
     val enumValues: List<EnumValueDefinition>,
+    override val directives: List<Directive> = emptyList(),
+    override val description: String? = null,
 ) : PrimitiveTypeDefinition
 
 data class EnumValueDefinition(
-    val description: String? = null,
     val name: Name,
     val directives: List<Directive> = emptyList(),
+    val description: String? = null,
 )
 
 // 3.9.1 Enum Extensions
 
 data class EnumTypeExtension(
     val name: Name,
-    val directives: List<Directive>? = null,
     val enumValues: List<EnumValueDefinition>? = null,
+    val directives: List<Directive>? = null,
 ) : TypeExtension
 
 // 3.10 Input Objects
 
 data class InputObjectTypeDefinition(
-    override val description: String? = null,
     override val name: Name,
-    override val directives: List<Directive> = emptyList(),
     val inputFields: List<InputValueDefinition> = emptyList(),
+    override val directives: List<Directive> = emptyList(),
+    override val description: String? = null,
 ) : TypeDefinition
 
 // 3.10.1 Input Object Extensions
 
 data class InputObjectTypeExtension(
     val name: Name,
-    val directives: List<Directive>? = null,
     val inputFields: List<InputValueDefinition>? = null,
+    val directives: List<Directive>? = null,
 ) : TypeExtension
 
 // 3.11 List
@@ -435,47 +429,41 @@ data class InputObjectTypeExtension(
 
 // 3.13 Directives
 data class DirectiveDefinition(
-    val description: String? = null,
     val name: Name,
+    val locations: List<DirectiveLocation>,
     val arguments: List<InputValueDefinition> = emptyList(),
     val repeatable: Boolean = false,
-    val locations: List<DirectiveLocation>,
+    val description: String? = null,
 ) : TypeSystemDefinition {
     companion object {
         val skip =
             DirectiveDefinition(
-                name = Name("skip"),
-                locations =
-                    listOf(
-                        ExecutableDirectiveLocation.FIELD,
-                        ExecutableDirectiveLocation.FRAGMENT_SPREAD,
-                        ExecutableDirectiveLocation.INLINE_FRAGMENT,
-                    ),
+                Name("skip"),
+                listOf(
+                    ExecutableDirectiveLocation.FIELD,
+                    ExecutableDirectiveLocation.FRAGMENT_SPREAD,
+                    ExecutableDirectiveLocation.INLINE_FRAGMENT,
+                ),
             )
         val include =
             DirectiveDefinition(
-                name = Name("include"),
-                locations =
-                    listOf(
-                        ExecutableDirectiveLocation.FIELD,
-                        ExecutableDirectiveLocation.FRAGMENT_SPREAD,
-                        ExecutableDirectiveLocation.INLINE_FRAGMENT,
-                    ),
+                Name("include"),
+                listOf(
+                    ExecutableDirectiveLocation.FIELD,
+                    ExecutableDirectiveLocation.FRAGMENT_SPREAD,
+                    ExecutableDirectiveLocation.INLINE_FRAGMENT,
+                ),
             )
         val deprecated =
             DirectiveDefinition(
-                name = Name("deprecated"),
-                locations =
-                    listOf(
-                        TypeSystemDirectiveLocation.FIELD_DEFINITION,
-                        TypeSystemDirectiveLocation.ENUM_VALUE,
-                    ),
+                Name("deprecated"),
+                listOf(
+                    TypeSystemDirectiveLocation.FIELD_DEFINITION,
+                    TypeSystemDirectiveLocation.ENUM_VALUE,
+                ),
             )
         val specifiedBy =
-            DirectiveDefinition(
-                name = Name("specifiedBy"),
-                locations = listOf(TypeSystemDirectiveLocation.SCALAR),
-            )
+            DirectiveDefinition(Name("specifiedBy"), listOf(TypeSystemDirectiveLocation.SCALAR))
     }
 }
 

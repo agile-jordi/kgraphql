@@ -25,7 +25,7 @@ class GraphQlExecutorTest {
             TypeSystemDocument(
                 nonEmptyListOf(
                     ObjectTypeDefinition(
-                        name = Name("Query"),
+                        Name("Query"),
                         fields =
                             nonEmptyListOf(
                                 "hello".fieldDefinition(NamedType(ScalarTypeDefinition.String.name))
