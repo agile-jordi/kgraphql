@@ -174,8 +174,8 @@ class ExecutableDocumentSyntax private constructor() : DirectiveSyntax, ValueSyn
             )
     }
 
-    fun String.variable(t: Type, defaultValue: Value? = null) =
-        VariableDefinition(Variable(Name(this)), t, defaultValue)
+    fun String.variable(type: Type, defaultValue: Value? = null) =
+        VariableDefinition(Variable(Name(this)), type, defaultValue)
 
     fun executableDocumentOf(head: ExecutableDefinition, vararg tail: ExecutableDefinition) =
         ExecutableDocument(nonEmptyListOf(head, *tail))
