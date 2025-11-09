@@ -4,6 +4,7 @@ import arrow.core.Either
 import arrow.core.getOrElse
 import arrow.core.raise.either
 import arrow.core.toNonEmptyListOrThrow
+import com.agilogy.kgraphql.EnumTypeDefinition
 import com.agilogy.kgraphql.ExecutableDocument
 import com.agilogy.kgraphql.Field
 import com.agilogy.kgraphql.FragmentSpread
@@ -21,9 +22,9 @@ import com.agilogy.kgraphql.ObjectValue
 import com.agilogy.kgraphql.OperationDefinition
 import com.agilogy.kgraphql.OperationType
 import com.agilogy.kgraphql.PrimitiveTypeDefinition
+import com.agilogy.kgraphql.ScalarTypeDefinition
 import com.agilogy.kgraphql.SelectionSet
 import com.agilogy.kgraphql.Type
-import com.agilogy.kgraphql.TypeDefinition
 import com.agilogy.kgraphql.TypeSystemDocument
 import com.agilogy.kgraphql.UnionTypeDefinition
 import com.agilogy.kgraphql.Value
@@ -40,7 +41,7 @@ object GraphQlExecutor {
         initialValue: ObjectValue,
     ): Either<GraphQlExecutionError, ObjectValue> = either {
         context(document) {
-            val operation = getOperation(operationName).bind()
+            val operation = getOperation(document, operationName).bind()
             val coercedVariableValues = coerceVariableValues(operation, variableValues).bind()
             when (operation.operationType) {
                 OperationType.QUERY ->
@@ -52,16 +53,16 @@ object GraphQlExecutor {
     }
 
     // https://spec.graphql.org/October2021/#GetOperation()
-    context(document: ExecutableDocument)
-    fun getOperation(operationName: Name?): Either<OperationNotFoundError, OperationDefinition> =
-        either {
-            if (operationName == null) {
-                document.operations.singleOrNull() ?: raise(NotASingleOperationError)
-            } else {
-                document.operation(operationName)
-                    ?: raise(OperationNameNotFoundError(operationName))
-            }
+    fun getOperation(
+        document: ExecutableDocument,
+        operationName: Name?,
+    ): Either<OperationNotFoundError, OperationDefinition> = either {
+        if (operationName == null) {
+            document.operations.singleOrNull() ?: raise(NotASingleOperationError)
+        } else {
+            document.operation(operationName) ?: raise(OperationNameNotFoundError(operationName))
         }
+    }
 
     // 6.1.2 Coercing Variable Values https://spec.graphql.org/October2021/#CoerceVariableValues()
     context(schema: TypeSystemDocument)
@@ -92,27 +93,21 @@ object GraphQlExecutor {
 
     data object UnexpectedNullValueError : CoerceValueError
 
+    // Part of https://spec.graphql.org/October2021/#sec-Coercing-Variable-Values
     private fun coerceValue(
         providedValue: Value?,
         defaultValue: Value?,
         type: Type,
     ): Either<CoerceValueError, Value> = either {
         val result = providedValue ?: defaultValue ?: NullValue
-        if (type is NonNullType && result == NullValue) {
-            if (providedValue == null) raise(MissingValueError) else raise(UnexpectedNullValueError)
-        }
-        val coercedResult =
-            if (providedValue == null) {
-                result
-            } else if (result == NullValue) {
-                result
-            } else {
-                type.coerce(providedValue)
-            }
-        coercedResult
+        if (type is NonNullType && providedValue == null && defaultValue == null)
+            raise(MissingValueError)
+        if (type is NonNullType && result == NullValue) raise(UnexpectedNullValueError)
+        if (providedValue == null || result == NullValue) result else type.coerce(providedValue)
     }
 
-    // TODO
+    // Part of https://spec.graphql.org/October2021/#sec-Coercing-Variable-Values
+    // TODO: coerce value according to the input coercion rules of variableType
     fun Type.coerce(value: Value): Value = value
 
     // 6.2.1 Query https://spec.graphql.org/October2021/#ExecuteQuery()
@@ -156,88 +151,90 @@ object GraphQlExecutor {
     }
 
     // 6.3.2 Field Collection https://spec.graphql.org/October2021/#CollectFields()
-
     context(schema: TypeSystemDocument, document: ExecutableDocument)
     fun collectFields(
         objectType: ObjectTypeDefinition,
         selectionSet: SelectionSet,
         variableValues: Map<Name, Value>,
-        previouslyVisitedFragments: Set<Name> = emptySet(),
+        visitedFragments: MutableSet<Name> = mutableSetOf(),
     ): Map<Name, List<Field>> {
-        val visitedFragments: MutableSet<Name> =
-            mutableSetOf(*previouslyVisitedFragments.toTypedArray())
-        val groupedFields = LinkedHashMap<Name, MutableList<Field>>()
-        selectionSet.selections.forEach { selection ->
-            // TODO: Skips
-            // TODO: Includes
-            when (selection) {
-                is Field -> {
-                    val responseKey = selection.alias ?: selection.name
-                    groupedFields.getOrPut(responseKey) { mutableListOf() }.add(selection)
-                }
-                is FragmentSpread -> {
-                    val fragmentSpreadName = selection.name
-                    if (fragmentSpreadName !in visitedFragments) {
-                        visitedFragments.add(fragmentSpreadName)
-                        val fragment = document.fragment(fragmentSpreadName)
-                        if (fragment != null) {
-                            val fragmentType =
-                                schema.type(fragment.typeCondition.name)
-                                    ?: throw IllegalArgumentException(
-                                        "Fragment type condition ${fragment.typeCondition.name} does not exist"
-                                    )
-                            if (doesFragmentTypeApply(objectType, fragmentType)) {
-                                val fragmentSelectionSet = fragment.selectionSet
-                                val fragmentGroupedFieldSet =
-                                    collectFields(
+        val res =
+            selectionSet.selections.asSequence().flatMap { selection ->
+                // TODO: Skips
+                // TODO: Includes
+                when (selection) {
+                    is Field ->
+                        sequenceOf(MapEntry((selection.alias ?: selection.name), listOf(selection)))
+
+                    is FragmentSpread ->
+                        selection.name
+                            .takeIf { it !in visitedFragments }
+                            ?.let {
+                                visitedFragments.add(it)
+                                document.fragment(it)
+                            }
+                            ?.takeIf { doesFragmentTypeApply(objectType, it.typeCondition) }
+                            ?.let { fragment ->
+                                collectFields(
                                         objectType,
-                                        fragmentSelectionSet,
+                                        fragment.selectionSet,
                                         variableValues,
                                         visitedFragments,
                                     )
-                                fragmentGroupedFieldSet.forEach { (responseKey, fields) ->
-                                    groupedFields
-                                        .getOrPut(responseKey) { mutableListOf() }
-                                        .addAll(fields)
-                                }
-                            }
-                        }
-                    }
-                }
-                is InlineFragment -> {
-                    val fragmentType =
-                        selection.typeCondition?.let { fragmentTypeCondition ->
-                            schema.type(fragmentTypeCondition.name)
-                                ?: throw IllegalArgumentException(
-                                    "Fragment type condition ${fragmentTypeCondition.name} does not exist"
-                                )
-                        }
-                    if (fragmentType == null || doesFragmentTypeApply(objectType, fragmentType)) {
-                        val fragmentSelectionSet = selection.selectionSet
-                        val fragmentGroupedFieldSet =
-                            collectFields(
-                                objectType,
-                                fragmentSelectionSet,
-                                variableValues,
-                                visitedFragments,
-                            )
-                        fragmentGroupedFieldSet.forEach { (responseKey, fields) ->
-                            groupedFields.getOrPut(responseKey) { mutableListOf() }.addAll(fields)
-                        }
-                    }
+                                    .asSequence()
+                            } ?: emptySequence()
+
+                    is InlineFragment ->
+                        selection
+                            .takeIf { doesFragmentTypeApply(objectType, it.typeCondition) }
+                            ?.let {
+                                collectFields(
+                                        objectType,
+                                        it.selectionSet,
+                                        variableValues,
+                                        visitedFragments,
+                                    )
+                                    .asSequence()
+                            } ?: emptySequence()
                 }
             }
+
+        val groupedFields: LinkedHashMap<Name, MutableList<Field>> = LinkedHashMap()
+        res.forEach { (responseKey, fields) ->
+            groupedFields.getOrPut(responseKey) { mutableListOf() }.addAll(fields)
         }
         return groupedFields
     }
 
+    private data class MapEntry<K, V>(override val key: K, override val value: V) : Map.Entry<K, V>
+
+    context(schema: TypeSystemDocument)
     fun doesFragmentTypeApply(
         objectType: ObjectTypeDefinition,
-        fragmentType: TypeDefinition,
-    ): Boolean = TODO()
+        fragmentTypeCondition: NamedType?,
+    ): Boolean {
+        val fragmentType =
+            fragmentTypeCondition?.let {
+                schema.type(it.name)
+                    ?: throw IllegalArgumentException(
+                        "Fragment type condition ${fragmentTypeCondition.name} does not exist"
+                    )
+            }
+        return when (fragmentType) {
+            null -> true
+            is ObjectTypeDefinition -> objectType.name == fragmentType.name
+            is InterfaceTypeDefinition ->
+                objectType.implementsInterfaces.contains(NamedType(fragmentType.name))
+
+            is UnionTypeDefinition -> fragmentType.memberTypes.any { it.name == objectType.name }
+            is InputObjectTypeDefinition,
+            is EnumTypeDefinition,
+            is ScalarTypeDefinition ->
+                throw IllegalArgumentException("Fragment cannot be of type $fragmentType")
+        }
+    }
 
     // 6.4 Execute Fields https://spec.graphql.org/October2021/#ExecuteField()
-
     context(schema: TypeSystemDocument, document: ExecutableDocument)
     fun executeField(
         objectType: ObjectTypeDefinition,
@@ -254,7 +251,6 @@ object GraphQlExecutor {
     }
 
     // 6.4.1 Coercing Field Arguments https://spec.graphql.org/October2021/#CoerceArgumentValues()
-
     fun coerceArgumentValues(
         objectType: ObjectTypeDefinition,
         field: Field,
@@ -278,7 +274,6 @@ object GraphQlExecutor {
     }
 
     // 6.4.2 Value Resolution https://spec.graphql.org/October2021/#ResolveFieldValue()
-
     fun resolveFieldValue(
         objectType: ObjectTypeDefinition,
         objectValue: ObjectValue,
@@ -338,6 +333,7 @@ object GraphQlExecutor {
             }
     }
 
+    // https://spec.graphql.org/October2021/#MergeSelectionSets()
     fun mergeSelectionSet(fields: List<Field>): SelectionSet =
         SelectionSet(
             fields
@@ -346,24 +342,6 @@ object GraphQlExecutor {
                 .toNonEmptyListOrThrow()
         )
 
-    // TODO
+    // https://spec.graphql.org/October2021/#CoerceResult()
     fun coerceResult(fieldType: NamedType, result: Value): Value = result
 }
-
-sealed interface GraphQlExecutionError
-
-sealed interface OperationNotFoundError : GraphQlExecutionError
-
-data class OperationNameNotFoundError(val name: Name) : OperationNotFoundError
-
-data object NotASingleOperationError : OperationNotFoundError
-
-data class UnexpectedNullError(val type: Type) : GraphQlExecutionError
-
-data class UnexpectedSingleValue(val value: Value) : GraphQlExecutionError
-
-data class ResolveArgumentError(val name: Name, val error: GraphQlExecutor.CoerceValueError) :
-    GraphQlExecutionError
-
-data class ResolveVariableError(val name: Name, val error: GraphQlExecutor.CoerceValueError) :
-    GraphQlExecutionError
