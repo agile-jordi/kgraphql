@@ -3,25 +3,23 @@ package com.agilogy.kgraphql.validation
 import arrow.core.NonEmptyList
 import arrow.core.toNonEmptyListOrNull
 import arrow.core.toNonEmptyListOrThrow
-import com.agilogy.kgraphql.FieldDefinition
-import com.agilogy.kgraphql.InputValueDefinition
-import com.agilogy.kgraphql.ListType
 import com.agilogy.kgraphql.Name
-import com.agilogy.kgraphql.NamedType
-import com.agilogy.kgraphql.NonNullType
-import com.agilogy.kgraphql.ObjectTypeDefinition
-import com.agilogy.kgraphql.Type
-import com.agilogy.kgraphql.TypeDefinition
-import com.agilogy.kgraphql.TypeSystemDocument
-import kotlin.collections.component1
-import kotlin.collections.component2
+import com.agilogy.kgraphql.schema.FieldDefinition
+import com.agilogy.kgraphql.schema.InputValueDefinition
+import com.agilogy.kgraphql.schema.ObjectTypeDefinition
+import com.agilogy.kgraphql.schema.SchemaDocument
+import com.agilogy.kgraphql.schema.TypeDefinition
+import com.agilogy.kgraphql.type.ListType
+import com.agilogy.kgraphql.type.NamedType
+import com.agilogy.kgraphql.type.NonNullType
+import com.agilogy.kgraphql.type.Type
 
 // 3.6 Objects https://spec.graphql.org/October2021/#sec-Objects
 // https://spec.graphql.org/October2021/#sec-Objects.Type-Validation
-context(document: TypeSystemDocument)
+context(document: SchemaDocument)
 fun ObjectTypeDefinition.validate(): List<ObjectTypeDefinitionValidationError> = fields.validate()
 
-context(document: TypeSystemDocument)
+context(document: SchemaDocument)
 fun List<FieldDefinition>.validate() =
     listOfNotNull(
             // 1. The field must have a unique name within that Object type; no two fields may share
@@ -48,7 +46,7 @@ data class FieldValidationErrors(
 data class RepeatedFieldName(val name: Name, val fields: NonEmptyList<FieldDefinition>) :
     ObjectTypeDefinitionValidationError
 
-context(document: TypeSystemDocument)
+context(document: SchemaDocument)
 fun FieldDefinition.validate(): List<FieldValidationError> {
     val typeDefinition = document.type(type.namedType.name)
     return listOfNotNull(
@@ -95,7 +93,7 @@ data class DuplicateArgumentName(
     val arguments: NonEmptyList<InputValueDefinition>,
 ) : FieldValidationError
 
-context(document: TypeSystemDocument)
+context(document: SchemaDocument)
 fun InputValueDefinition.validate(): List<ArgumentValidationError> {
     val typeDefinition = document.type(type.namedType.name)
     return listOfNotNull(

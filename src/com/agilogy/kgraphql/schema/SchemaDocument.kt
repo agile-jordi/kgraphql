@@ -1,175 +1,20 @@
-package com.agilogy.kgraphql
+package com.agilogy.kgraphql.schema
 
 import arrow.core.NonEmptyList
-import kotlin.jvm.JvmInline
+import com.agilogy.kgraphql.Directive
+import com.agilogy.kgraphql.Directives
+import com.agilogy.kgraphql.Name
+import com.agilogy.kgraphql.OperationType
+import com.agilogy.kgraphql.type.NamedType
+import com.agilogy.kgraphql.type.Type
+import com.agilogy.kgraphql.value.Value
 
 // GraphQL Language (Spec October 2021 §2) minimal AST model
-// https://spec.graphql.org/October2021/
-
-// 2.2 Document
-
-abstract class Document {
-    abstract val definitions: NonEmptyList<Definition>
-}
-
-sealed interface Definition
-
-data class ExecutableDocument(override val definitions: NonEmptyList<ExecutableDefinition>) :
-    Document() {
-    val operations by lazy { definitions.filterIsInstance<OperationDefinition>() }
-    val fragments by lazy { definitions.filterIsInstance<FragmentDefinition>() }
-
-    fun operation(name: Name) = operations.find { it.name == name }
-
-    fun fragment(name: Name) = fragments.find { it.name == name }
-}
-
-sealed interface ExecutableDefinition : Definition
-
-// 2.3 Operations
-data class NameAndVariableDefinitions(
-    val name: Name? = null,
-    val variableDefinitions: VariableDefinitions = emptyList(),
-)
-
-data class OperationDefinition(
-    val operationType: OperationType = OperationType.QUERY,
-    val selectionSet: SelectionSet,
-    val name: Name? = null,
-    val variableDefinitions: List<VariableDefinition> = emptyList(),
-    val directives: List<Directive> = emptyList(),
-) : ExecutableDefinition
-
-@JvmInline value class Name(val value: String)
-
-enum class OperationType(val label: String) {
-    QUERY("query"),
-    MUTATION("mutation"),
-    SUBSCRIPTION("subscription"),
-}
-
-// 2.4 Selection Sets
-data class SelectionSet(val selections: NonEmptyList<Selection>)
-
-sealed interface Selection
-
-// 2.5 Fields
-data class Field(
-    val name: Name,
-    val arguments: Map<Name, Value> = emptyMap(),
-    val selectionSet: SelectionSet? = null,
-    val alias: Alias? = null,
-    val directives: List<Directive> = emptyList(),
-) : Selection
-
-// 2.6 Arguments
-typealias Arguments = List<Argument>
-
-typealias Argument = Pair<Name, Value>
-
-// 2.7. Field Alias
-typealias Alias = Name
-
-// 2.8 Fragments
-
-data class FragmentSpread(val name: Name, val directives: List<Directive> = emptyList()) : Selection
-
-typealias FragmentName = Name
-
-data class FragmentDefinition(
-    val name: FragmentName,
-    val typeCondition: NamedType,
-    val selectionSet: SelectionSet,
-    val directives: List<Directive> = emptyList(),
-) : ExecutableDefinition {
-    init {
-        require(name != Name("on"))
-    }
-}
-
-data class InlineFragment(
-    val typeCondition: NamedType? = null,
-    val selectionSet: SelectionSet,
-    val directives: List<Directive> = emptyList(),
-) : Selection
-
-// 2.9 Input Values - Arguments and Values
-sealed interface Value
-
-data class IntValue(val value: Long) : Value
-
-data class FloatValue(val value: Double) : Value
-
-data class StringValue(val value: String) : Value
-
-data class BooleanValue(val value: Boolean) : Value
-
-data object NullValue : Value
-
-data class EnumValue(val name: Name) : Value
-
-data class ListValue(val values: List<Value>) : Value
-
-data class ObjectValue(val fields: LinkedHashMap<Name, Value>) : Value
-
-typealias ObjectField = Pair<Name, Value>
-
-// 2.10. Variables
-
-data class Variable(val name: Name) : Value
-
-typealias VariableDefinitions = List<VariableDefinition>
-
-data class VariableDefinition(
-    val variable: Variable,
-    val type: Type,
-    val defaultValue: Value? = null,
-    val directives: List<Directive> = emptyList(),
-)
-
-// 2.11 Type References
-
-sealed interface Type {
-
-    // https://spec.graphql.org/October2021/#sec-Input-and-Output-Types
-    context(document: TypeSystemDocument)
-    val isOutput: Boolean
-        get() =
-            when (this) {
-                is NonNullType -> ofType.isOutput
-                is ListType -> ofType.isOutput
-                is NamedType -> document.type(name)?.isOutput ?: false
-            }
-
-    context(document: TypeSystemDocument)
-    val isInput: Boolean
-        get() =
-            when (this) {
-                is NonNullType -> ofType.isOutput
-                is ListType -> ofType.isOutput
-                is NamedType -> document.type(name)?.isOutput ?: false
-            }
-}
-
-sealed interface NullableType : Type
-
-data class NamedType(val name: Name) : NullableType
-
-data class ListType(val ofType: Type) : NullableType
-
-data class NonNullType(val ofType: NullableType) : Type
-
-// 2.12 Directives
-
-typealias Directives = List<Directive>
-
-data class Directive(val name: Name, val arguments: Map<Name, Value> = emptyMap())
 
 // 3. Type System
 
-data class TypeSystemDocument(
-    override val definitions: NonEmptyList<TypeSystemDefinitionOrExtension>
-) : Document() {
+// https://spec.graphql.org/October2021/#TypeSystemExtensionDocument
+data class SchemaDocument(val definitions: NonEmptyList<TypeSystemDefinitionOrExtension>) {
     val types: List<TypeDefinition> by lazy { definitions.filterIsInstance<TypeDefinition>() }
 
     // TODO: Add introspection built-in types
@@ -187,13 +32,13 @@ data class TypeSystemDocument(
     fun type(name: Name): TypeDefinition? = allTypes.find { it.name == name }
 }
 
-internal val TypeSystemDocument.schemaDefinitions: List<SchemaDefinition>
+internal val SchemaDocument.schemaDefinitions: List<SchemaDefinition>
     get() =
         definitions.filterIsInstance<SchemaDefinition>().ifEmpty {
             listOfNotNull(defaultRootOperationTypesSchema())
         }
 
-internal fun TypeSystemDocument.defaultRootOperationTypesSchema(): SchemaDefinition? = run {
+internal fun SchemaDocument.defaultRootOperationTypesSchema(): SchemaDefinition? = run {
     val query =
         types
             .find { it is ObjectTypeDefinition && it.name.value == "Query" }
@@ -211,6 +56,8 @@ internal fun TypeSystemDocument.defaultRootOperationTypesSchema(): SchemaDefinit
     query?.let { SchemaDefinition(listOfNotNull(query, mutation, subscription)) }
 }
 
+// https://spec.graphql.org/October2021/#TypeSystemDefinitionOrExtension
+
 sealed interface TypeSystemDefinition : TypeSystemDefinitionOrExtension
 
 // 3.1 Type System Extensions
@@ -219,7 +66,7 @@ data class TypeSystemExtensionDocument(
     val typeSystemDefinitionsOrExtensions: List<TypeSystemDefinitionOrExtension>
 )
 
-sealed interface TypeSystemDefinitionOrExtension : Definition
+sealed interface TypeSystemDefinitionOrExtension
 
 sealed interface TypeSystemExtension : TypeSystemDefinitionOrExtension
 

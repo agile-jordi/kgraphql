@@ -1,15 +1,15 @@
 package com.agilogy.kgraphql.validation
 
-import com.agilogy.kgraphql.EnumTypeDefinition
-import com.agilogy.kgraphql.InputObjectTypeDefinition
-import com.agilogy.kgraphql.InterfaceTypeDefinition
-import com.agilogy.kgraphql.ObjectTypeDefinition
-import com.agilogy.kgraphql.ScalarTypeDefinition
-import com.agilogy.kgraphql.TypeDefinition
-import com.agilogy.kgraphql.TypeSystemDocument
-import com.agilogy.kgraphql.UnionTypeDefinition
+import com.agilogy.kgraphql.schema.EnumTypeDefinition
+import com.agilogy.kgraphql.schema.InputObjectTypeDefinition
+import com.agilogy.kgraphql.schema.InterfaceTypeDefinition
+import com.agilogy.kgraphql.schema.ObjectTypeDefinition
+import com.agilogy.kgraphql.schema.ScalarTypeDefinition
+import com.agilogy.kgraphql.schema.SchemaDocument
+import com.agilogy.kgraphql.schema.TypeDefinition
+import com.agilogy.kgraphql.schema.UnionTypeDefinition
 
-context(document: TypeSystemDocument)
+context(document: SchemaDocument)
 fun TypeDefinition.validate(): List<TypeDefinitionValidationError> =
     when (this) {
         is EnumTypeDefinition -> validate()

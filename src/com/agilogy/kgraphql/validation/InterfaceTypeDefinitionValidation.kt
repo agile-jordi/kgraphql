@@ -1,9 +1,9 @@
 package com.agilogy.kgraphql.validation
 
-import com.agilogy.kgraphql.InterfaceTypeDefinition
-import com.agilogy.kgraphql.TypeSystemDocument
+import com.agilogy.kgraphql.schema.InterfaceTypeDefinition
+import com.agilogy.kgraphql.schema.SchemaDocument
 
-context(document: TypeSystemDocument)
+context(document: SchemaDocument)
 fun InterfaceTypeDefinition.validate(): List<ObjectTypeDefinitionValidationError> =
     listOfNotNull(
             fields.validate()

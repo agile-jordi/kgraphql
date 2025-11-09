@@ -1,13 +1,13 @@
 package com.agilogy.kgraphql.validation
 
-import com.agilogy.kgraphql.NamedType
-import com.agilogy.kgraphql.ObjectTypeDefinition
 import com.agilogy.kgraphql.OperationType
-import com.agilogy.kgraphql.RootOperationTypeDefinition
-import com.agilogy.kgraphql.SchemaDefinition
-import com.agilogy.kgraphql.TypeSystemDocument
+import com.agilogy.kgraphql.schema.ObjectTypeDefinition
+import com.agilogy.kgraphql.schema.RootOperationTypeDefinition
+import com.agilogy.kgraphql.schema.SchemaDefinition
+import com.agilogy.kgraphql.schema.SchemaDocument
+import com.agilogy.kgraphql.type.NamedType
 
-context(document: TypeSystemDocument)
+context(document: SchemaDocument)
 fun SchemaDefinition.validate(): List<SchemaDefinitionValidationError> =
     listOfNotNull(
             rootOperationTypeDefinitions

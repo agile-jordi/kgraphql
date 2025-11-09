@@ -1,39 +1,39 @@
-package com.agilogy.kgraphql.execution
+package com.agilogy.kgraphql.executable.execution
 
 import arrow.core.Either
 import arrow.core.getOrElse
 import arrow.core.raise.either
 import arrow.core.toNonEmptyListOrThrow
-import com.agilogy.kgraphql.EnumTypeDefinition
-import com.agilogy.kgraphql.ExecutableDocument
-import com.agilogy.kgraphql.Field
-import com.agilogy.kgraphql.FragmentSpread
-import com.agilogy.kgraphql.InlineFragment
-import com.agilogy.kgraphql.InputObjectTypeDefinition
-import com.agilogy.kgraphql.InterfaceTypeDefinition
-import com.agilogy.kgraphql.ListType
-import com.agilogy.kgraphql.ListValue
 import com.agilogy.kgraphql.Name
-import com.agilogy.kgraphql.NamedType
-import com.agilogy.kgraphql.NonNullType
-import com.agilogy.kgraphql.NullValue
-import com.agilogy.kgraphql.ObjectTypeDefinition
-import com.agilogy.kgraphql.ObjectValue
-import com.agilogy.kgraphql.OperationDefinition
 import com.agilogy.kgraphql.OperationType
-import com.agilogy.kgraphql.PrimitiveTypeDefinition
-import com.agilogy.kgraphql.ScalarTypeDefinition
-import com.agilogy.kgraphql.SelectionSet
-import com.agilogy.kgraphql.Type
-import com.agilogy.kgraphql.TypeSystemDocument
-import com.agilogy.kgraphql.UnionTypeDefinition
-import com.agilogy.kgraphql.Value
-import com.agilogy.kgraphql.Variable
+import com.agilogy.kgraphql.executable.ExecutableDocument
+import com.agilogy.kgraphql.executable.Field
+import com.agilogy.kgraphql.executable.FragmentSpread
+import com.agilogy.kgraphql.executable.InlineFragment
+import com.agilogy.kgraphql.executable.OperationDefinition
+import com.agilogy.kgraphql.executable.SelectionSet
+import com.agilogy.kgraphql.schema.EnumTypeDefinition
+import com.agilogy.kgraphql.schema.InputObjectTypeDefinition
+import com.agilogy.kgraphql.schema.InterfaceTypeDefinition
+import com.agilogy.kgraphql.schema.ObjectTypeDefinition
+import com.agilogy.kgraphql.schema.PrimitiveTypeDefinition
+import com.agilogy.kgraphql.schema.ScalarTypeDefinition
+import com.agilogy.kgraphql.schema.SchemaDocument
+import com.agilogy.kgraphql.schema.UnionTypeDefinition
+import com.agilogy.kgraphql.type.ListType
+import com.agilogy.kgraphql.type.NamedType
+import com.agilogy.kgraphql.type.NonNullType
+import com.agilogy.kgraphql.type.Type
+import com.agilogy.kgraphql.value.ListValue
+import com.agilogy.kgraphql.value.NullValue
+import com.agilogy.kgraphql.value.ObjectValue
+import com.agilogy.kgraphql.value.Value
+import com.agilogy.kgraphql.value.Variable
 
 object GraphQlExecutor {
 
     // 6.1 Executing Requests https://spec.graphql.org/October2021/#ExecuteRequest()
-    context(schema: TypeSystemDocument)
+    context(schema: SchemaDocument)
     fun executeRequest(
         document: ExecutableDocument,
         operationName: Name? = null,
@@ -65,7 +65,7 @@ object GraphQlExecutor {
     }
 
     // 6.1.2 Coercing Variable Values https://spec.graphql.org/October2021/#CoerceVariableValues()
-    context(schema: TypeSystemDocument)
+    context(schema: SchemaDocument)
     fun coerceVariableValues(
         operation: OperationDefinition,
         variableValues: Map<Name, Value>,
@@ -111,7 +111,7 @@ object GraphQlExecutor {
     fun Type.coerce(value: Value): Value = value
 
     // 6.2.1 Query https://spec.graphql.org/October2021/#ExecuteQuery()
-    context(schema: TypeSystemDocument, document: ExecutableDocument)
+    context(schema: SchemaDocument, document: ExecutableDocument)
     fun executeQuery(
         operation: OperationDefinition,
         variableValues: Map<Name, Value>,
@@ -127,7 +127,7 @@ object GraphQlExecutor {
     }
 
     // 6.3 Executing Selection Sets https://spec.graphql.org/October2021/#ExecuteSelectionSet()
-    context(schema: TypeSystemDocument, document: ExecutableDocument)
+    context(schema: SchemaDocument, document: ExecutableDocument)
     fun executeSelectionSet(
         selectionSet: SelectionSet,
         objectType: ObjectTypeDefinition,
@@ -151,7 +151,7 @@ object GraphQlExecutor {
     }
 
     // 6.3.2 Field Collection https://spec.graphql.org/October2021/#CollectFields()
-    context(schema: TypeSystemDocument, document: ExecutableDocument)
+    context(schema: SchemaDocument, document: ExecutableDocument)
     fun collectFields(
         objectType: ObjectTypeDefinition,
         selectionSet: SelectionSet,
@@ -208,7 +208,7 @@ object GraphQlExecutor {
 
     private data class MapEntry<K, V>(override val key: K, override val value: V) : Map.Entry<K, V>
 
-    context(schema: TypeSystemDocument)
+    context(schema: SchemaDocument)
     fun doesFragmentTypeApply(
         objectType: ObjectTypeDefinition,
         fragmentTypeCondition: NamedType?,
@@ -235,7 +235,7 @@ object GraphQlExecutor {
     }
 
     // 6.4 Execute Fields https://spec.graphql.org/October2021/#ExecuteField()
-    context(schema: TypeSystemDocument, document: ExecutableDocument)
+    context(schema: SchemaDocument, document: ExecutableDocument)
     fun executeField(
         objectType: ObjectTypeDefinition,
         objectValue: ObjectValue,
@@ -286,7 +286,7 @@ object GraphQlExecutor {
     }
 
     // 6.4.3 Value Completion https://spec.graphql.org/October2021/#CompleteValue()
-    context(schema: TypeSystemDocument, document: ExecutableDocument)
+    context(schema: SchemaDocument, document: ExecutableDocument)
     fun completeValue(
         fieldType: Type,
         fields: List<Field>,
@@ -345,3 +345,22 @@ object GraphQlExecutor {
     // https://spec.graphql.org/October2021/#CoerceResult()
     fun coerceResult(fieldType: NamedType, result: Value): Value = result
 }
+
+// https://spec.graphql.org/October2021/#sec-Input-and-Output-Types
+context(document: SchemaDocument)
+val Type.isOutput: Boolean
+    get() =
+        when (this) {
+            is NonNullType -> ofType.isOutput
+            is ListType -> ofType.isOutput
+            is NamedType -> document.type(name)?.isOutput ?: false
+        }
+
+context(document: SchemaDocument)
+val Type.isInput: Boolean
+    get() =
+        when (this) {
+            is NonNullType -> ofType.isOutput
+            is ListType -> ofType.isOutput
+            is NamedType -> document.type(name)?.isOutput ?: false
+        }

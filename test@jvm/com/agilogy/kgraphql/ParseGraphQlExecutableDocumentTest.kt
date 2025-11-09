@@ -2,27 +2,14 @@ package com.agilogy.kgraphql
 
 import arrow.core.Either
 import arrow.core.getOrElse
+import com.agilogy.kgraphql.executable.ExecutableDocumentSyntax
 import com.agilogy.kgraphql.parser.parseGraphQlExecutableDocument
 import com.agilogy.kgraphql.parser.parseGraphQlSchemaDocument
-import com.agilogy.kgraphql.syntax.argument
-import com.agilogy.kgraphql.syntax.directive
-import com.agilogy.kgraphql.syntax.directives
-import com.agilogy.kgraphql.syntax.executableDocumentOf
-import com.agilogy.kgraphql.syntax.field
-import com.agilogy.kgraphql.syntax.fieldDefinition
-import com.agilogy.kgraphql.syntax.fragmentSpread
-import com.agilogy.kgraphql.syntax.invoke
-import com.agilogy.kgraphql.syntax.mutation
-import com.agilogy.kgraphql.syntax.objectValue
-import com.agilogy.kgraphql.syntax.on
-import com.agilogy.kgraphql.syntax.query
-import com.agilogy.kgraphql.syntax.spread
-import com.agilogy.kgraphql.syntax.type
-import com.agilogy.kgraphql.syntax.typeSystemDocumentOf
-import com.agilogy.kgraphql.syntax.unaryMinus
-import com.agilogy.kgraphql.syntax.value
-import com.agilogy.kgraphql.syntax.variable
-import com.agilogy.kgraphql.syntax.withAlias
+import com.agilogy.kgraphql.schema.EnumTypeDefinition
+import com.agilogy.kgraphql.schema.EnumValueDefinition
+import com.agilogy.kgraphql.schema.RootOperationTypeDefinition
+import com.agilogy.kgraphql.schema.SchemaDefinition
+import com.agilogy.kgraphql.schema.SchemaDocumentSyntax.Companion.graphQl
 import kotlin.test.Test
 import kotlin.test.fail
 import me.alllex.parsus.parser.ParseError
@@ -36,9 +23,11 @@ class ParseGraphQlExecutableDocumentTest {
         val doc = """mutation { likeStory(storyID: 12345) { story { likeCount } } } """.trimIndent()
         val res = parseGraphQlExecutableDocument(doc).getOrFail()
         assertEquals(
-            executableDocumentOf(
-                mutation("likeStory"("storyID" to 12345.value)("story"("likeCount".field)))
-            ),
+            ExecutableDocumentSyntax.graphQl {
+                executableDocumentOf(
+                    mutation("likeStory"("storyID" to 12345.value)("story"("likeCount".field)))
+                )
+            },
             res,
         )
     }
@@ -48,7 +37,10 @@ class ParseGraphQlExecutableDocumentTest {
     fun example6() {
         val doc = """ { field } """.trimIndent()
         val res = parseGraphQlExecutableDocument(doc).getOrFail()
-        assertEquals(executableDocumentOf(query("field".field)), res)
+        assertEquals(
+            ExecutableDocumentSyntax.graphQl { executableDocumentOf(query("field".field)) },
+            res,
+        )
     }
 
     @Test
@@ -57,7 +49,9 @@ class ParseGraphQlExecutableDocumentTest {
         val doc = """ { id firstName lastName } """.trimIndent()
         val res = parseGraphQlExecutableDocument(doc).getOrFail()
         assertEquals(
-            executableDocumentOf(query("id".field, "firstName".field, "lastName".field)),
+            ExecutableDocumentSyntax.graphQl {
+                executableDocumentOf(query("id".field, "firstName".field, "lastName".field))
+            },
             res,
         )
     }
@@ -69,16 +63,18 @@ class ParseGraphQlExecutableDocumentTest {
             """ { me { id firstName birthday { month day } friends { name } } } """.trimIndent()
         val res = parseGraphQlExecutableDocument(doc).getOrFail()
         assertEquals(
-            executableDocumentOf(
-                query(
-                    "me"(
-                        "id".field,
-                        "firstName".field,
-                        "birthday"("month".field, "day".field),
-                        "friends"("name".field),
+            ExecutableDocumentSyntax.graphQl {
+                executableDocumentOf(
+                    query(
+                        "me"(
+                            "id".field,
+                            "firstName".field,
+                            "birthday"("month".field, "day".field),
+                            "friends"("name".field),
+                        )
                     )
                 )
-            ),
+            },
             res,
         )
     }
@@ -88,7 +84,12 @@ class ParseGraphQlExecutableDocumentTest {
     fun example9() {
         val doc = """ { user(id: 4) { name } } """.trimIndent()
         val res = parseGraphQlExecutableDocument(doc).getOrFail()
-        assertEquals(executableDocumentOf(query("user"("id" to 4.value)("name".field))), res)
+        assertEquals(
+            ExecutableDocumentSyntax.graphQl {
+                executableDocumentOf(query("user"("id" to 4.value)("name".field)))
+            },
+            res,
+        )
     }
 
     @Test
@@ -97,15 +98,17 @@ class ParseGraphQlExecutableDocumentTest {
         val doc = """ { user(id: 4) { id name profilePic(size: 100) } } """.trimIndent()
         val res = parseGraphQlExecutableDocument(doc).getOrFail()
         assertEquals(
-            executableDocumentOf(
-                query(
-                    "user"("id" to 4.value)(
-                        "id".field,
-                        "name".field,
-                        "profilePic"("size" to 100.value),
+            ExecutableDocumentSyntax.graphQl {
+                executableDocumentOf(
+                    query(
+                        "user"("id" to 4.value)(
+                            "id".field,
+                            "name".field,
+                            "profilePic"("size" to 100.value),
+                        )
                     )
                 )
-            ),
+            },
             res,
         )
     }
@@ -116,15 +119,17 @@ class ParseGraphQlExecutableDocumentTest {
         val doc = """ { user(id: 4) { id name profilePic(size: 100, height: 50) } } """.trimIndent()
         val res = parseGraphQlExecutableDocument(doc).getOrFail()
         assertEquals(
-            executableDocumentOf(
-                query(
-                    "user"("id" to 4.value)(
-                        "id".field,
-                        "name".field,
-                        "profilePic"("size" to 100.value, "height" to 50.value),
+            ExecutableDocumentSyntax.graphQl {
+                executableDocumentOf(
+                    query(
+                        "user"("id" to 4.value)(
+                            "id".field,
+                            "name".field,
+                            "profilePic"("size" to 100.value, "height" to 50.value),
+                        )
                     )
                 )
-            ),
+            },
             res,
         )
     }
@@ -139,16 +144,18 @@ class ParseGraphQlExecutableDocumentTest {
                 .trimIndent()
         val res = parseGraphQlExecutableDocument(doc).getOrFail()
         assertEquals(
-            executableDocumentOf(
-                query(
-                    "user"("id" to 4.value)(
-                        "id".field,
-                        "name".field,
-                        "profilePic".invoke("size" to 64.value).withAlias("smallPic"),
-                        "profilePic"("size" to 1024.value).withAlias("bigPic"),
+            ExecutableDocumentSyntax.graphQl {
+                executableDocumentOf(
+                    query(
+                        "user"("id" to 4.value)(
+                            "id".field,
+                            "name".field,
+                            "profilePic".invoke("size" to 64.value).withAlias("smallPic"),
+                            "profilePic"("size" to 1024.value).withAlias("bigPic"),
+                        )
                     )
                 )
-            ),
+            },
             res,
         )
     }
@@ -159,9 +166,11 @@ class ParseGraphQlExecutableDocumentTest {
         val doc = """{ john: user(id: 4) { id name } }"""
         val res = parseGraphQlExecutableDocument(doc).getOrFail()
         assertEquals(
-            executableDocumentOf(
-                query("user"("id" to 4.value).withAlias("john")("id".field, "name".field))
-            ),
+            ExecutableDocumentSyntax.graphQl {
+                executableDocumentOf(
+                    query("user"("id" to 4.value).withAlias("john")("id".field, "name".field))
+                )
+            },
             res,
         )
     }
@@ -181,19 +190,21 @@ class ParseGraphQlExecutableDocumentTest {
 
         val res = parseGraphQlExecutableDocument(doc).getOrFail()
         assertEquals(
-            executableDocumentOf(
-                query("withFragments")(
-                    "user"("id" to 4.value)(
-                        "friends"("first" to 10.value)("friendFields".fragmentSpread),
-                        "mutualFriends"("first" to 10.value)("friendFields".fragmentSpread),
-                    )
-                ),
-                "friendFields".on("User")(
-                    "id".field,
-                    "name".field,
-                    "profilePic"("size" to 50.value),
-                ),
-            ),
+            ExecutableDocumentSyntax.graphQl {
+                executableDocumentOf(
+                    query("withFragments")(
+                        "user"("id" to 4.value)(
+                            "friends"("first" to 10.value)("friendFields".fragmentSpread),
+                            "mutualFriends"("first" to 10.value)("friendFields".fragmentSpread),
+                        )
+                    ),
+                    "friendFields".on("User")(
+                        "id".field,
+                        "name".field,
+                        "profilePic"("size" to 50.value),
+                    ),
+                )
+            },
             res,
         )
     }
@@ -214,20 +225,22 @@ class ParseGraphQlExecutableDocumentTest {
                 .trimIndent()
         val res = parseGraphQlExecutableDocument(doc).getOrFail()
         assertEquals(
-            executableDocumentOf(
-                query("withNestedFragments")(
-                    "user"("id" to 4.value)(
-                        "friends"("first" to 10.value)("friendFields".fragmentSpread),
-                        "mutualFriends"("first" to 10.value)("friendFields".fragmentSpread),
-                    )
-                ),
-                "friendFields".on("User")(
-                    "id".field,
-                    "name".field,
-                    "standardProfilePic".fragmentSpread,
-                ),
-                "standardProfilePic".on("User")("profilePic"("size" to 50.value)),
-            ),
+            ExecutableDocumentSyntax.graphQl {
+                executableDocumentOf(
+                    query("withNestedFragments")(
+                        "user"("id" to 4.value)(
+                            "friends"("first" to 10.value)("friendFields".fragmentSpread),
+                            "mutualFriends"("first" to 10.value)("friendFields".fragmentSpread),
+                        )
+                    ),
+                    "friendFields".on("User")(
+                        "id".field,
+                        "name".field,
+                        "standardProfilePic".fragmentSpread,
+                    ),
+                    "standardProfilePic".on("User")("profilePic"("size" to 50.value)),
+                )
+            },
             res,
         )
     }
@@ -248,17 +261,19 @@ class ParseGraphQlExecutableDocumentTest {
                 .trimIndent()
         val res = parseGraphQlExecutableDocument(doc).getOrFail()
         assertEquals(
-            executableDocumentOf(
-                query("FragmentTyping")(
-                    "profiles"("handles" to listOf("john", "coca-cola").value)(
-                        "handle".field,
-                        "userFragment".fragmentSpread,
-                        "pageFragment".fragmentSpread,
-                    )
-                ),
-                "userFragment".on("User")("friends"("count".field)),
-                "pageFragment".on("Page")("likers"("count".field)),
-            ),
+            ExecutableDocumentSyntax.graphQl {
+                executableDocumentOf(
+                    query("FragmentTyping")(
+                        "profiles"("handles" to listOf("john".value, "coca-cola".value).value)(
+                            "handle".field,
+                            "userFragment".fragmentSpread,
+                            "pageFragment".fragmentSpread,
+                        )
+                    ),
+                    "userFragment".on("User")("friends"("count".field)),
+                    "pageFragment".on("Page")("likers"("count".field)),
+                )
+            },
             res,
         )
     }
@@ -279,15 +294,17 @@ class ParseGraphQlExecutableDocumentTest {
                 .trimIndent()
         val res = parseGraphQlExecutableDocument(doc).getOrFail()
         assertEquals(
-            executableDocumentOf(
-                query("inlineFragmentTyping")(
-                    "profiles"("handles" to listOf("john".value, "coca-cola".value).value)(
-                        "handle".field,
-                        spread.on("User")("friends"("count".field)),
-                        spread.on("Page")("likers"("count".field)),
+            ExecutableDocumentSyntax.graphQl {
+                executableDocumentOf(
+                    query("inlineFragmentTyping")(
+                        "profiles"("handles" to listOf("john".value, "coca-cola".value).value)(
+                            "handle".field,
+                            spread.on("User")("friends"("count".field)),
+                            spread.on("Page")("likers"("count".field)),
+                        )
                     )
                 )
-            ),
+            },
             res,
         )
     }
@@ -308,19 +325,21 @@ class ParseGraphQlExecutableDocumentTest {
                 .trimIndent()
         val res = parseGraphQlExecutableDocument(doc).getOrFail()
         assertEquals(
-            executableDocumentOf(
-                query("inlineFragmentNoType"("expandedInfo".variable("Boolean".type)))(
-                    "user"("handle" to "john".value)(
-                        "id".field,
-                        "name".field,
-                        spread("include".directive("if" to "expandedInfo".variable))(
-                            "firstName".field,
-                            "lastName".field,
-                            "birthday".field,
-                        ),
+            ExecutableDocumentSyntax.graphQl {
+                executableDocumentOf(
+                    query("inlineFragmentNoType"("expandedInfo".variable("Boolean".type)))(
+                        "user"("handle" to "john".value)(
+                            "id".field,
+                            "name".field,
+                            spread("include".directive("if" to "expandedInfo".variable))(
+                                "firstName".field,
+                                "lastName".field,
+                                "birthday".field,
+                            ),
+                        )
                     )
                 )
-            ),
+            },
             res,
         )
     }
@@ -352,20 +371,27 @@ class ParseGraphQlExecutableDocumentTest {
     fun example29() {
         val doc = """{ field(arg: null) field }"""
         val res = parseGraphQlExecutableDocument(doc).getOrFail()
-        assertEquals(executableDocumentOf(query("field"("arg" to null.value), "field".field)), res)
+        assertEquals(
+            ExecutableDocumentSyntax.graphQl {
+                executableDocumentOf(query("field"("arg" to null.value), "field".field))
+            },
+            res,
+        )
     }
 
     @Test
     // 2.9.8 Input Object Values https://spec.graphql.org/October2021/#sec-Input-Object-Values
     fun example30() {
         val expected =
-            executableDocumentOf(
-                query(
-                    "nearestThing"(
-                        "location" to objectValue("lon" to 12.43.value, "lat" to -53.211.value)
+            ExecutableDocumentSyntax.graphQl {
+                executableDocumentOf(
+                    query(
+                        "nearestThing"(
+                            "location" to objectValue("lon" to 12.43.value, "lat" to -53.211.value)
+                        )
                     )
                 )
-            )
+            }
         assertEquals(
             expected,
             parseGraphQlExecutableDocument(
@@ -395,15 +421,17 @@ class ParseGraphQlExecutableDocumentTest {
                 .trimIndent()
         val res = parseGraphQlExecutableDocument(doc).getOrFail()
         assertEquals(
-            executableDocumentOf(
-                query("getProfile"("devicePicSize".variable("Int".type)))(
-                    "user"("id" to 4.value)(
-                        "id".field,
-                        "name".field,
-                        "profilePic"("size" to "devicePicSize".variable),
+            ExecutableDocumentSyntax.graphQl {
+                executableDocumentOf(
+                    query("getProfile"("devicePicSize".variable("Int".type)))(
+                        "user"("id" to 4.value)(
+                            "id".field,
+                            "name".field,
+                            "profilePic"("size" to "devicePicSize".variable),
+                        )
                     )
                 )
-            ),
+            },
             res,
         )
     }
@@ -418,14 +446,16 @@ class ParseGraphQlExecutableDocumentTest {
                 .trimIndent()
         val res = parseGraphQlSchemaDocument(doc).getOrFail()
         assertEquals(
-            typeSystemDocumentOf(
-                "Person"
-                    .type
-                    .directives(
-                        "addExternalFields".directive("source" to "profiles".value),
-                        "excludeField".directive("name" to "photo".value),
-                    )("name".fieldDefinition("String".type))
-            ),
+            graphQl {
+                schemaDocumentOf(
+                    "Person"
+                        .type
+                        .directives(
+                            "addExternalFields".directive("source" to "profiles".value),
+                            "excludeField".directive("name" to "photo".value),
+                        )("name".fieldDefinition("String".type))
+                )
+            },
             res,
         )
     }
@@ -470,8 +500,8 @@ class ParseGraphQlExecutableDocumentTest {
         """
                 .trimIndent()
         val res = parseGraphQlSchemaDocument(doc).getOrFail()
-        val expected =
-            typeSystemDocumentOf(
+        val expected = graphQl {
+            schemaDocumentOf(
                 SchemaDefinition(
                     listOf(RootOperationTypeDefinition(OperationType.QUERY, "Query".type)),
                     description = "A simple GraphQL schema which is well described.",
@@ -506,6 +536,7 @@ class ParseGraphQlExecutableDocumentTest {
                     description = "The set of languages supported by `translate`.",
                 ),
             )
+        }
         assertEquals(expected, res)
     }
 
@@ -520,8 +551,8 @@ class ParseGraphQlExecutableDocumentTest {
             """
                 .trimIndent()
         val res = parseGraphQlSchemaDocument(doc).getOrFail()
-        val expected =
-            typeSystemDocumentOf(
+        val expected = graphQl {
+            schemaDocumentOf(
                 SchemaDefinition(
                     listOf(
                         RootOperationTypeDefinition(OperationType.QUERY, "MyQueryRootType".type),
@@ -531,11 +562,12 @@ class ParseGraphQlExecutableDocumentTest {
                         ),
                     )
                 ),
-                "MyQueryRootType".type(null)("someField".fieldDefinition("String".type)),
+                "MyQueryRootType".type(null).invoke("someField".fieldDefinition("String".type)),
                 "MyMutationRootType".type(null)(
                     "setSomeField".fieldDefinition("String".type)("to".argument("String".type))
                 ),
             )
+        }
         assertEquals(expected, res)
     }
 

@@ -1,13 +1,13 @@
 package com.agilogy.kgraphql.validation
 
 import com.agilogy.kgraphql.Name
-import com.agilogy.kgraphql.NamedType
-import com.agilogy.kgraphql.ObjectTypeDefinition
-import com.agilogy.kgraphql.TypeDefinition
-import com.agilogy.kgraphql.TypeSystemDocument
-import com.agilogy.kgraphql.UnionTypeDefinition
+import com.agilogy.kgraphql.schema.ObjectTypeDefinition
+import com.agilogy.kgraphql.schema.SchemaDocument
+import com.agilogy.kgraphql.schema.TypeDefinition
+import com.agilogy.kgraphql.schema.UnionTypeDefinition
+import com.agilogy.kgraphql.type.NamedType
 
-context(document: TypeSystemDocument)
+context(document: SchemaDocument)
 fun UnionTypeDefinition.validate(): List<UnionTypeDefinitionValidationError> {
     val memberTypeDefinitions: Map<NamedType, TypeDefinition?> =
         memberTypes.associateWith { typeRef -> document.type(typeRef.name) }

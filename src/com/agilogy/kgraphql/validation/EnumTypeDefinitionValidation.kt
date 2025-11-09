@@ -2,12 +2,12 @@ package com.agilogy.kgraphql.validation
 
 import arrow.core.NonEmptyList
 import arrow.core.toNonEmptyListOrThrow
-import com.agilogy.kgraphql.EnumTypeDefinition
-import com.agilogy.kgraphql.EnumValueDefinition
 import com.agilogy.kgraphql.Name
-import com.agilogy.kgraphql.TypeSystemDocument
+import com.agilogy.kgraphql.schema.EnumTypeDefinition
+import com.agilogy.kgraphql.schema.EnumValueDefinition
+import com.agilogy.kgraphql.schema.SchemaDocument
 
-context(document: TypeSystemDocument)
+context(document: SchemaDocument)
 fun EnumTypeDefinition.validate(): List<EnumTypeDefinitionValidationError> =
     listOfNotNull(
             enumValues

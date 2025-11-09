@@ -1,55 +1,52 @@
 package com.agilogy.kgraphql.parser
 
-import arrow.core.NonEmptyList
 import arrow.core.tail
-import com.agilogy.kgraphql.Argument
-import com.agilogy.kgraphql.BooleanValue
-import com.agilogy.kgraphql.Definition
 import com.agilogy.kgraphql.Directive
 import com.agilogy.kgraphql.Directives
-import com.agilogy.kgraphql.Document
-import com.agilogy.kgraphql.EnumTypeDefinition
-import com.agilogy.kgraphql.EnumValue
-import com.agilogy.kgraphql.EnumValueDefinition
-import com.agilogy.kgraphql.ExecutableDefinition
-import com.agilogy.kgraphql.ExecutableDirectiveLocation
-import com.agilogy.kgraphql.ExecutableDocument
-import com.agilogy.kgraphql.Field
-import com.agilogy.kgraphql.FieldDefinition
-import com.agilogy.kgraphql.FloatValue
-import com.agilogy.kgraphql.FragmentDefinition
-import com.agilogy.kgraphql.FragmentSpread
-import com.agilogy.kgraphql.InlineFragment
-import com.agilogy.kgraphql.InputValueDefinition
-import com.agilogy.kgraphql.IntValue
-import com.agilogy.kgraphql.ListType
-import com.agilogy.kgraphql.ListValue
 import com.agilogy.kgraphql.Name
-import com.agilogy.kgraphql.NamedType
-import com.agilogy.kgraphql.NullValue
-import com.agilogy.kgraphql.ObjectField
-import com.agilogy.kgraphql.ObjectTypeDefinition
-import com.agilogy.kgraphql.ObjectValue
-import com.agilogy.kgraphql.OperationDefinition
 import com.agilogy.kgraphql.OperationType
-import com.agilogy.kgraphql.RootOperationTypeDefinition
-import com.agilogy.kgraphql.ScalarTypeDefinition
-import com.agilogy.kgraphql.ScalarTypeExtension
-import com.agilogy.kgraphql.SchemaDefinition
-import com.agilogy.kgraphql.SchemaExtension
-import com.agilogy.kgraphql.Selection
-import com.agilogy.kgraphql.SelectionSet
-import com.agilogy.kgraphql.StringValue
-import com.agilogy.kgraphql.TypeDefinition
-import com.agilogy.kgraphql.TypeExtension
-import com.agilogy.kgraphql.TypeSystemDefinition
-import com.agilogy.kgraphql.TypeSystemDefinitionOrExtension
-import com.agilogy.kgraphql.TypeSystemDirectiveLocation
-import com.agilogy.kgraphql.TypeSystemDocument
-import com.agilogy.kgraphql.Value
-import com.agilogy.kgraphql.Variable
-import com.agilogy.kgraphql.VariableDefinition
+import com.agilogy.kgraphql.executable.Argument
+import com.agilogy.kgraphql.executable.ExecutableDefinition
+import com.agilogy.kgraphql.executable.ExecutableDocument
+import com.agilogy.kgraphql.executable.Field
+import com.agilogy.kgraphql.executable.FragmentDefinition
+import com.agilogy.kgraphql.executable.FragmentSpread
+import com.agilogy.kgraphql.executable.InlineFragment
+import com.agilogy.kgraphql.executable.OperationDefinition
+import com.agilogy.kgraphql.executable.Selection
+import com.agilogy.kgraphql.executable.SelectionSet
+import com.agilogy.kgraphql.executable.VariableDefinition
 import com.agilogy.kgraphql.parser.StringParser.string
+import com.agilogy.kgraphql.schema.EnumTypeDefinition
+import com.agilogy.kgraphql.schema.EnumValueDefinition
+import com.agilogy.kgraphql.schema.ExecutableDirectiveLocation
+import com.agilogy.kgraphql.schema.FieldDefinition
+import com.agilogy.kgraphql.schema.InputValueDefinition
+import com.agilogy.kgraphql.schema.ObjectTypeDefinition
+import com.agilogy.kgraphql.schema.RootOperationTypeDefinition
+import com.agilogy.kgraphql.schema.ScalarTypeDefinition
+import com.agilogy.kgraphql.schema.ScalarTypeExtension
+import com.agilogy.kgraphql.schema.SchemaDefinition
+import com.agilogy.kgraphql.schema.SchemaDocument
+import com.agilogy.kgraphql.schema.SchemaExtension
+import com.agilogy.kgraphql.schema.TypeDefinition
+import com.agilogy.kgraphql.schema.TypeExtension
+import com.agilogy.kgraphql.schema.TypeSystemDefinition
+import com.agilogy.kgraphql.schema.TypeSystemDefinitionOrExtension
+import com.agilogy.kgraphql.schema.TypeSystemDirectiveLocation
+import com.agilogy.kgraphql.type.ListType
+import com.agilogy.kgraphql.type.NamedType
+import com.agilogy.kgraphql.value.BooleanValue
+import com.agilogy.kgraphql.value.EnumValue
+import com.agilogy.kgraphql.value.FloatValue
+import com.agilogy.kgraphql.value.IntValue
+import com.agilogy.kgraphql.value.ListValue
+import com.agilogy.kgraphql.value.NullValue
+import com.agilogy.kgraphql.value.ObjectField
+import com.agilogy.kgraphql.value.ObjectValue
+import com.agilogy.kgraphql.value.StringValue
+import com.agilogy.kgraphql.value.Value
+import com.agilogy.kgraphql.value.Variable
 import kotlin.enums.enumEntries
 import me.alllex.parsus.parser.Grammar
 import me.alllex.parsus.parser.Parser
@@ -87,17 +84,6 @@ object GraphQlGrammar : Grammar<ExecutableDocument>() {
     private val name by nameToken map { Name(it.text) }
 
     // 2.2 https://spec.graphql.org/October2021/#sec-Document
-
-    val document: Parser<Document> by
-        ::definition.oneOrMore map
-            {
-                object : Document() {
-                    override val definitions: NonEmptyList<Definition> = it
-                }
-            }
-
-    private val definition: Parser<Definition> by
-        ::executableDefinition or ::typeSystemDefinitionOrExtension
 
     private val executableDocument: Parser<ExecutableDocument> by
         ::executableDefinition.oneOrMore map { ExecutableDocument(it) }
@@ -272,7 +258,7 @@ object GraphQlGrammar : Grammar<ExecutableDocument>() {
 
     // 3 Type System
 
-    val typeSystemDocument = ::typeSystemDefinition.oneOrMore map { TypeSystemDocument(it) }
+    val typeSystemDocument = ::typeSystemDefinition.oneOrMore map { SchemaDocument(it) }
 
     // TODO: Directives
     private val typeSystemDefinition: Parser<TypeSystemDefinition> by

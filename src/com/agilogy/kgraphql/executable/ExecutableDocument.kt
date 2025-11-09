@@ -1,0 +1,92 @@
+package com.agilogy.kgraphql.executable
+
+import arrow.core.NonEmptyList
+import com.agilogy.kgraphql.Directive
+import com.agilogy.kgraphql.Name
+import com.agilogy.kgraphql.OperationType
+import com.agilogy.kgraphql.type.NamedType
+import com.agilogy.kgraphql.type.Type
+import com.agilogy.kgraphql.value.Value
+import com.agilogy.kgraphql.value.Variable
+
+// GraphQL Language (Spec October 2021 §2) minimal AST model
+// https://spec.graphql.org/October2021/#ExecutableDocument
+
+data class ExecutableDocument(val definitions: NonEmptyList<ExecutableDefinition>) {
+    val operations by lazy { definitions.filterIsInstance<OperationDefinition>() }
+    val fragments by lazy { definitions.filterIsInstance<FragmentDefinition>() }
+
+    fun operation(name: Name) = operations.find { it.name == name }
+
+    fun fragment(name: Name) = fragments.find { it.name == name }
+}
+
+// https://spec.graphql.org/October2021/#ExecutableDefinition
+
+sealed interface ExecutableDefinition
+
+// 2.3 Operations
+
+data class OperationDefinition(
+    val operationType: OperationType = OperationType.QUERY,
+    val selectionSet: SelectionSet,
+    val name: Name? = null,
+    val variableDefinitions: List<VariableDefinition> = emptyList(),
+    val directives: List<Directive> = emptyList(),
+) : ExecutableDefinition
+
+// 2.4 Selection Sets
+data class SelectionSet(val selections: NonEmptyList<Selection>)
+
+sealed interface Selection
+
+// 2.5 Fields
+data class Field(
+    val name: Name,
+    val arguments: Map<Name, Value> = emptyMap(),
+    val selectionSet: SelectionSet? = null,
+    val alias: Alias? = null,
+    val directives: List<Directive> = emptyList(),
+) : Selection
+
+// 2.6 Arguments
+typealias Arguments = List<Argument>
+
+typealias Argument = Pair<Name, Value>
+
+// 2.7. Field Alias
+typealias Alias = Name
+
+// 2.8 Fragments
+
+data class FragmentSpread(val name: Name, val directives: List<Directive> = emptyList()) : Selection
+
+typealias FragmentName = Name
+
+data class FragmentDefinition(
+    val name: FragmentName,
+    val typeCondition: NamedType,
+    val selectionSet: SelectionSet,
+    val directives: List<Directive> = emptyList(),
+) : ExecutableDefinition {
+    init {
+        require(name != Name("on"))
+    }
+}
+
+data class InlineFragment(
+    val typeCondition: NamedType? = null,
+    val selectionSet: SelectionSet,
+    val directives: List<Directive> = emptyList(),
+) : Selection
+
+// 2.10. Variables
+
+typealias VariableDefinitions = List<VariableDefinition>
+
+data class VariableDefinition(
+    val variable: Variable,
+    val type: Type,
+    val defaultValue: Value? = null,
+    val directives: List<Directive> = emptyList(),
+)

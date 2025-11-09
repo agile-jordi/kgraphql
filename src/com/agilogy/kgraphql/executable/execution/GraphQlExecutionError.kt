@@ -1,8 +1,8 @@
-package com.agilogy.kgraphql.execution
+package com.agilogy.kgraphql.executable.execution
 
 import com.agilogy.kgraphql.Name
-import com.agilogy.kgraphql.Type
-import com.agilogy.kgraphql.Value
+import com.agilogy.kgraphql.type.Type
+import com.agilogy.kgraphql.value.Value
 
 sealed interface GraphQlExecutionError
 
