@@ -1,8 +1,8 @@
-package com.agilogy.kgraphql.validation
+package com.agilogy.kgraphql.schema.validation
 
 import arrow.core.NonEmptyList
 import arrow.core.toNonEmptyListOrThrow
-import com.agilogy.kgraphql.Name
+import com.agilogy.kgraphql.domain.Name
 import com.agilogy.kgraphql.schema.EnumTypeDefinition
 import com.agilogy.kgraphql.schema.EnumValueDefinition
 import com.agilogy.kgraphql.schema.SchemaDocument

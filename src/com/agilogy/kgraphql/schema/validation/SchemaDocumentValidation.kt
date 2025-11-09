@@ -1,12 +1,10 @@
-package com.agilogy.kgraphql.validation
+package com.agilogy.kgraphql.schema.validation
 
 import arrow.core.toNonEmptyListOrNull
 import com.agilogy.kgraphql.schema.SchemaDocument
 import com.agilogy.kgraphql.schema.schemaDefinitions
-import kotlin.collections.component1
-import kotlin.collections.component2
 
-fun SchemaDocument.validate(): List<DocumentValidationError> =
+fun SchemaDocument.validate(): List<SchemaDocumentValidationError> =
     listOfNotNull(
             allTypes
                 .groupBy { it.name }

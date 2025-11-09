@@ -1,4 +1,4 @@
-package com.agilogy.kgraphql.validation
+package com.agilogy.kgraphql.schema.validation
 
 import com.agilogy.kgraphql.schema.InterfaceTypeDefinition
 import com.agilogy.kgraphql.schema.SchemaDocument

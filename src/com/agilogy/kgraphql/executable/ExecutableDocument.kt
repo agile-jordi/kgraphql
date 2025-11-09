@@ -1,13 +1,13 @@
 package com.agilogy.kgraphql.executable
 
 import arrow.core.NonEmptyList
-import com.agilogy.kgraphql.Directive
-import com.agilogy.kgraphql.Name
-import com.agilogy.kgraphql.OperationType
-import com.agilogy.kgraphql.type.NamedType
-import com.agilogy.kgraphql.type.Type
-import com.agilogy.kgraphql.value.Value
-import com.agilogy.kgraphql.value.Variable
+import com.agilogy.kgraphql.domain.Directive
+import com.agilogy.kgraphql.domain.Name
+import com.agilogy.kgraphql.domain.OperationType
+import com.agilogy.kgraphql.domain.type.NamedType
+import com.agilogy.kgraphql.domain.type.Type
+import com.agilogy.kgraphql.domain.value.Value
+import com.agilogy.kgraphql.domain.value.Variable
 
 // GraphQL Language (Spec October 2021 §2) minimal AST model
 // https://spec.graphql.org/October2021/#ExecutableDocument

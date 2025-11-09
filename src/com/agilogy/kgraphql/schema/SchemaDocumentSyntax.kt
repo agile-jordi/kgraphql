@@ -1,14 +1,14 @@
 package com.agilogy.kgraphql.schema
 
 import arrow.core.nonEmptyListOf
-import com.agilogy.kgraphql.Directive
-import com.agilogy.kgraphql.DirectiveSyntax
-import com.agilogy.kgraphql.Name
-import com.agilogy.kgraphql.type.NamedType
-import com.agilogy.kgraphql.type.Type
-import com.agilogy.kgraphql.type.TypeSyntax
-import com.agilogy.kgraphql.value.Value
-import com.agilogy.kgraphql.value.ValueSyntax
+import com.agilogy.kgraphql.domain.Directive
+import com.agilogy.kgraphql.domain.DirectiveSyntax
+import com.agilogy.kgraphql.domain.Name
+import com.agilogy.kgraphql.domain.type.NamedType
+import com.agilogy.kgraphql.domain.type.Type
+import com.agilogy.kgraphql.domain.type.TypeSyntax
+import com.agilogy.kgraphql.domain.value.Value
+import com.agilogy.kgraphql.domain.value.ValueSyntax
 
 class SchemaDocumentSyntax private constructor() : DirectiveSyntax, ValueSyntax, TypeSyntax {
     fun String.fieldDefinition(type: Type, description: String? = null): FieldDefinition =

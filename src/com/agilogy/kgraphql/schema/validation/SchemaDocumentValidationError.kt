@@ -1,17 +1,17 @@
-package com.agilogy.kgraphql.validation
+package com.agilogy.kgraphql.schema.validation
 
 import arrow.core.NonEmptyList
-import com.agilogy.kgraphql.Name
+import com.agilogy.kgraphql.domain.Name
 import com.agilogy.kgraphql.schema.DirectiveDefinition
 import com.agilogy.kgraphql.schema.SchemaDefinition
 import com.agilogy.kgraphql.schema.TypeDefinition
 
-sealed interface DocumentValidationError {
+sealed interface SchemaDocumentValidationError {
     val specificationSections: List<String>
 }
 
 abstract class DocumentValidationErrorBase(override val specificationSections: List<String>) :
-    DocumentValidationError {
+    SchemaDocumentValidationError {
     constructor(vararg specificationSections: String) : this(specificationSections.toList())
 }
 

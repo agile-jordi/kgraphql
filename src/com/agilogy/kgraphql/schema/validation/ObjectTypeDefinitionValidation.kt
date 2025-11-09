@@ -1,18 +1,18 @@
-package com.agilogy.kgraphql.validation
+package com.agilogy.kgraphql.schema.validation
 
 import arrow.core.NonEmptyList
 import arrow.core.toNonEmptyListOrNull
 import arrow.core.toNonEmptyListOrThrow
-import com.agilogy.kgraphql.Name
+import com.agilogy.kgraphql.domain.Name
+import com.agilogy.kgraphql.domain.type.ListType
+import com.agilogy.kgraphql.domain.type.NamedType
+import com.agilogy.kgraphql.domain.type.NonNullType
+import com.agilogy.kgraphql.domain.type.Type
 import com.agilogy.kgraphql.schema.FieldDefinition
 import com.agilogy.kgraphql.schema.InputValueDefinition
 import com.agilogy.kgraphql.schema.ObjectTypeDefinition
 import com.agilogy.kgraphql.schema.SchemaDocument
 import com.agilogy.kgraphql.schema.TypeDefinition
-import com.agilogy.kgraphql.type.ListType
-import com.agilogy.kgraphql.type.NamedType
-import com.agilogy.kgraphql.type.NonNullType
-import com.agilogy.kgraphql.type.Type
 
 // 3.6 Objects https://spec.graphql.org/October2021/#sec-Objects
 // https://spec.graphql.org/October2021/#sec-Objects.Type-Validation

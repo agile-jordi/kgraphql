@@ -2,14 +2,14 @@ package com.agilogy.kgraphql.executable.execution
 
 import arrow.core.getOrElse
 import arrow.core.nonEmptyListOf
-import com.agilogy.kgraphql.Name
+import com.agilogy.kgraphql.domain.Name
+import com.agilogy.kgraphql.domain.type.NamedType
+import com.agilogy.kgraphql.domain.value.ObjectValue
 import com.agilogy.kgraphql.executable.ExecutableDocumentSyntax
 import com.agilogy.kgraphql.schema.ObjectTypeDefinition
 import com.agilogy.kgraphql.schema.ScalarTypeDefinition
 import com.agilogy.kgraphql.schema.SchemaDocument
 import com.agilogy.kgraphql.schema.SchemaDocumentSyntax.Companion.graphQl
-import com.agilogy.kgraphql.type.NamedType
-import com.agilogy.kgraphql.value.ObjectValue
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.fail

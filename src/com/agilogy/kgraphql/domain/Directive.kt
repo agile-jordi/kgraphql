@@ -1,6 +1,6 @@
-package com.agilogy.kgraphql
+package com.agilogy.kgraphql.domain
 
-import com.agilogy.kgraphql.value.Value
+import com.agilogy.kgraphql.domain.value.Value
 
 // GraphQL Language (Spec October 2021 §2) minimal AST model
 // https://spec.graphql.org/October2021/

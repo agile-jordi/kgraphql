@@ -1,6 +1,6 @@
-package com.agilogy.kgraphql
+package com.agilogy.kgraphql.domain
 
-import com.agilogy.kgraphql.value.Value
+import com.agilogy.kgraphql.domain.value.Value
 
 interface DirectiveSyntax {
 

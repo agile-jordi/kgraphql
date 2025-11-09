@@ -1,6 +1,6 @@
-package com.agilogy.kgraphql.type
+package com.agilogy.kgraphql.domain.type
 
-import com.agilogy.kgraphql.Name
+import com.agilogy.kgraphql.domain.Name
 
 interface TypeSyntax {
 

@@ -1,4 +1,4 @@
-package com.agilogy.kgraphql
+package com.agilogy.kgraphql.domain
 
 import kotlin.jvm.JvmInline
 

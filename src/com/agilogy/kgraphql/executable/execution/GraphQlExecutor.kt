@@ -4,8 +4,17 @@ import arrow.core.Either
 import arrow.core.getOrElse
 import arrow.core.raise.either
 import arrow.core.toNonEmptyListOrThrow
-import com.agilogy.kgraphql.Name
-import com.agilogy.kgraphql.OperationType
+import com.agilogy.kgraphql.domain.Name
+import com.agilogy.kgraphql.domain.OperationType
+import com.agilogy.kgraphql.domain.type.ListType
+import com.agilogy.kgraphql.domain.type.NamedType
+import com.agilogy.kgraphql.domain.type.NonNullType
+import com.agilogy.kgraphql.domain.type.Type
+import com.agilogy.kgraphql.domain.value.ListValue
+import com.agilogy.kgraphql.domain.value.NullValue
+import com.agilogy.kgraphql.domain.value.ObjectValue
+import com.agilogy.kgraphql.domain.value.Value
+import com.agilogy.kgraphql.domain.value.Variable
 import com.agilogy.kgraphql.executable.ExecutableDocument
 import com.agilogy.kgraphql.executable.Field
 import com.agilogy.kgraphql.executable.FragmentSpread
@@ -20,15 +29,6 @@ import com.agilogy.kgraphql.schema.PrimitiveTypeDefinition
 import com.agilogy.kgraphql.schema.ScalarTypeDefinition
 import com.agilogy.kgraphql.schema.SchemaDocument
 import com.agilogy.kgraphql.schema.UnionTypeDefinition
-import com.agilogy.kgraphql.type.ListType
-import com.agilogy.kgraphql.type.NamedType
-import com.agilogy.kgraphql.type.NonNullType
-import com.agilogy.kgraphql.type.Type
-import com.agilogy.kgraphql.value.ListValue
-import com.agilogy.kgraphql.value.NullValue
-import com.agilogy.kgraphql.value.ObjectValue
-import com.agilogy.kgraphql.value.Value
-import com.agilogy.kgraphql.value.Variable
 
 object GraphQlExecutor {
 

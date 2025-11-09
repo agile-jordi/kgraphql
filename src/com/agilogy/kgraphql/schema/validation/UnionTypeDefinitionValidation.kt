@@ -1,11 +1,11 @@
-package com.agilogy.kgraphql.validation
+package com.agilogy.kgraphql.schema.validation
 
-import com.agilogy.kgraphql.Name
+import com.agilogy.kgraphql.domain.Name
+import com.agilogy.kgraphql.domain.type.NamedType
 import com.agilogy.kgraphql.schema.ObjectTypeDefinition
 import com.agilogy.kgraphql.schema.SchemaDocument
 import com.agilogy.kgraphql.schema.TypeDefinition
 import com.agilogy.kgraphql.schema.UnionTypeDefinition
-import com.agilogy.kgraphql.type.NamedType
 
 context(document: SchemaDocument)
 fun UnionTypeDefinition.validate(): List<UnionTypeDefinitionValidationError> {

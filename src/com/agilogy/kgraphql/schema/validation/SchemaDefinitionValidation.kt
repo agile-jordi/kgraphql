@@ -1,11 +1,11 @@
-package com.agilogy.kgraphql.validation
+package com.agilogy.kgraphql.schema.validation
 
-import com.agilogy.kgraphql.OperationType
+import com.agilogy.kgraphql.domain.OperationType
+import com.agilogy.kgraphql.domain.type.NamedType
 import com.agilogy.kgraphql.schema.ObjectTypeDefinition
 import com.agilogy.kgraphql.schema.RootOperationTypeDefinition
 import com.agilogy.kgraphql.schema.SchemaDefinition
 import com.agilogy.kgraphql.schema.SchemaDocument
-import com.agilogy.kgraphql.type.NamedType
 
 context(document: SchemaDocument)
 fun SchemaDefinition.validate(): List<SchemaDefinitionValidationError> =
@@ -35,7 +35,7 @@ fun SchemaDefinition.validate(): List<SchemaDefinitionValidationError> =
         )
         .flatten()
 
-sealed interface SchemaDefinitionValidationError : DocumentValidationError
+sealed interface SchemaDefinitionValidationError : SchemaDocumentValidationError
 
 data class MissingQueryRootType(val schema: SchemaDefinition) :
     DocumentValidationErrorBase("3.3.1"), SchemaDefinitionValidationError
