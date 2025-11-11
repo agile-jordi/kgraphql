@@ -1,13 +1,13 @@
 package com.agilogy.kgraphql.parser
 
-import me.alllex.parsus.parser.Parser
-import me.alllex.parsus.parser.map
-import me.alllex.parsus.token.Token
+import com.github.h0tk3y.betterParse.combinators.map
+import com.github.h0tk3y.betterParse.lexer.Token
+import com.github.h0tk3y.betterParse.parser.Parser
 
 object StringParser {
 
     val token: Token =
-        object : Token("string") {
+        object : Token("string", ignored = false) {
             override fun match(input: CharSequence, fromIndex: Int): Int =
                 parseString(input, fromIndex, null).first
         }

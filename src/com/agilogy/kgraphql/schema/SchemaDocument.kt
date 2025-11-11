@@ -156,13 +156,17 @@ data class ScalarTypeExtension(val name: Name, val directives: List<Directive> =
     TypeExtension
 
 // 3.6 Objects
+sealed interface TypeDefinitionWithFields : TypeDefinition {
+    val fields: NonEmptyList<FieldDefinition>
+}
+
 data class ObjectTypeDefinition(
     override val name: Name,
     val implementsInterfaces: List<NamedType> = emptyList(),
-    val fields: NonEmptyList<FieldDefinition>,
+    override val fields: NonEmptyList<FieldDefinition>,
     override val directives: List<Directive> = emptyList(),
     override val description: String? = null,
-) : TypeDefinition {
+) : TypeDefinitionWithFields {
 
     fun field(name: Name): FieldDefinition? = fields.find { it.name == name }
 }
@@ -196,11 +200,11 @@ data class ObjectTypeExtension(
 
 data class InterfaceTypeDefinition(
     override val name: Name,
-    val fields: NonEmptyList<FieldDefinition>,
+    override val fields: NonEmptyList<FieldDefinition>,
     val implementsInterfaces: List<NamedType> = emptyList(),
     override val directives: List<Directive> = emptyList(),
     override val description: String? = null,
-) : TypeDefinition
+) : TypeDefinitionWithFields
 
 // 3.7.1 Interface Extensions
 

@@ -4,11 +4,11 @@ import arrow.core.Either
 import arrow.core.getOrElse
 import com.agilogy.kgraphql.domain.Name
 import com.agilogy.kgraphql.domain.OperationType
+import com.agilogy.kgraphql.parser.ParseError
 import com.agilogy.kgraphql.parser.parseGraphQlSchemaDocument
 import com.agilogy.kgraphql.schema.SchemaDocumentSyntax.Companion.graphQl
 import kotlin.test.Test
 import kotlin.test.fail
-import me.alllex.parsus.parser.ParseError
 import org.junit.jupiter.api.Assertions
 
 class ParseGraphQlSchemaDocumentTest {
@@ -149,6 +149,6 @@ class ParseGraphQlSchemaDocumentTest {
     }
 
     private fun <A> Either<ParseError, A>.getOrFail() = getOrElse {
-        fail("Failed to parse document at ${it.offset}: $it")
+        fail("Failed to parse document: ${it.describe()}")
     }
 }

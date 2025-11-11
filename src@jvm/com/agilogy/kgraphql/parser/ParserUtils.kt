@@ -4,31 +4,31 @@ import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
 import arrow.core.toNonEmptyListOrThrow
+import com.github.h0tk3y.betterParse.combinators.map
+import com.github.h0tk3y.betterParse.combinators.oneOrMore
+import com.github.h0tk3y.betterParse.combinators.optional
+import com.github.h0tk3y.betterParse.combinators.or
+import com.github.h0tk3y.betterParse.combinators.separated
+import com.github.h0tk3y.betterParse.combinators.zeroOrMore
+import com.github.h0tk3y.betterParse.grammar.parser
+import com.github.h0tk3y.betterParse.lexer.Token
+import com.github.h0tk3y.betterParse.lexer.TokenMatch
+import com.github.h0tk3y.betterParse.lexer.TokenMatchesSequence
+import com.github.h0tk3y.betterParse.parser.ErrorResult
+import com.github.h0tk3y.betterParse.parser.NoMatchingToken
+import com.github.h0tk3y.betterParse.parser.ParseResult
+import com.github.h0tk3y.betterParse.parser.Parsed
+import com.github.h0tk3y.betterParse.parser.Parser
 import kotlin.reflect.KProperty0
-import me.alllex.parsus.parser.NoMatchingToken
-import me.alllex.parsus.parser.ParseError
-import me.alllex.parsus.parser.ParseResult
-import me.alllex.parsus.parser.ParsedValue
-import me.alllex.parsus.parser.Parser
-import me.alllex.parsus.parser.ParsingScope
-import me.alllex.parsus.parser.map
-import me.alllex.parsus.parser.oneOrMore
-import me.alllex.parsus.parser.optional
-import me.alllex.parsus.parser.or
-import me.alllex.parsus.parser.ref
-import me.alllex.parsus.parser.separated
-import me.alllex.parsus.parser.zeroOrMore
-import me.alllex.parsus.token.Token
-import me.alllex.parsus.token.TokenMatch
 
-fun <A> ParseResult<A>.toEither(): Either<ParseError, A> =
+fun <A> ParseResult<A>.toEither(): Either<ErrorResult, A> =
     when (this) {
-        is ParseError -> this.left()
-        is ParsedValue<*> -> @Suppress("UNCHECKED_CAST") (this.value as A).right()
+        is ErrorResult -> this.left()
+        is Parsed<*> -> @Suppress("UNCHECKED_CAST") (this.value as A).right()
     }
 
 val <T> KProperty0<Parser<T>>.ref: Parser<T>
-    get() = ref(this)
+    get() = parser(this)
 
 infix fun <R> Parser<R>.or(p: KProperty0<Parser<R>>): Parser<R> = or(p.ref)
 
@@ -36,8 +36,7 @@ infix fun <R> KProperty0<Parser<R>>.or(p: KProperty0<Parser<R>>): Parser<R> = th
 
 infix fun <R> KProperty0<Parser<R>>.or(p: Parser<R>): Parser<R> = this.ref or p
 
-inline infix fun <T, R> KProperty0<Parser<T>>.map(crossinline f: ParsingScope.(T) -> R): Parser<R> =
-    this.ref.map(f)
+infix fun <T, R> KProperty0<Parser<T>>.map(f: (T) -> R): Parser<R> = this.ref.map(f)
 
 val <T : Any> Parser<T>.opt: Parser<T?>
     get() = optional(this)
@@ -57,24 +56,27 @@ val <T : Any> Parser<T>.zeroOrMore
 val <T : Any> KProperty0<Parser<T>>.zeroOrMore
     get() = zeroOrMore(this.ref)
 
-fun <T : Any, S : Any> Parser<T>.separatedBy(
+inline fun <reified T : Any, reified S : Any> Parser<T>.separatedBy(
     separator: Parser<S>,
     allowEmpty: Boolean = true,
-    trailingSeparator: Boolean = false,
-): Parser<List<T>> = separated(this, separator, allowEmpty, trailingSeparator)
+): Parser<List<T>> = separated(this, separator, allowEmpty).map { it.terms }
 
-fun <T : Any, S : Any> KProperty0<Parser<T>>.separatedBy(
+inline fun <reified T : Any, reified S : Any> KProperty0<Parser<T>>.separatedBy(
     separator: Parser<S>,
     allowEmpty: Boolean = true,
-    trailingSeparator: Boolean = false,
-): Parser<List<T>> = ref.separatedBy(separator, allowEmpty, trailingSeparator)
+): Parser<List<T>> = ref.separatedBy(separator, allowEmpty)
 
-fun Token.butNot(vararg tokens: Token) =
+fun Token.butNot(vararg excludedTokens: Token) =
     object : Parser<TokenMatch> {
-        @Suppress("DEPRECATION")
-        override suspend fun ParsingScope.parse(): TokenMatch {
-            val currentToken = currentToken?.token
-            if (currentToken in tokens) fail(NoMatchingToken(currentOffset))
-            return with(this@butNot) { parse() }
-        }
+
+        override fun tryParse(
+            tokens: TokenMatchesSequence,
+            fromPosition: Int,
+        ): ParseResult<TokenMatch> =
+            when (val m = this@butNot.tryParse(tokens, fromPosition)) {
+                is ErrorResult -> m
+                is Parsed<TokenMatch> if (m.value.type in excludedTokens) ->
+                    NoMatchingToken(m.value)
+                is Parsed<TokenMatch> -> m
+            }
     }

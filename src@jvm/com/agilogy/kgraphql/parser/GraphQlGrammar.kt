@@ -47,22 +47,22 @@ import com.agilogy.kgraphql.schema.TypeExtension
 import com.agilogy.kgraphql.schema.TypeSystemDefinition
 import com.agilogy.kgraphql.schema.TypeSystemDefinitionOrExtension
 import com.agilogy.kgraphql.schema.TypeSystemDirectiveLocation
+import com.github.h0tk3y.betterParse.combinators.map
+import com.github.h0tk3y.betterParse.combinators.or
+import com.github.h0tk3y.betterParse.combinators.times
+import com.github.h0tk3y.betterParse.combinators.unaryMinus
+import com.github.h0tk3y.betterParse.grammar.Grammar
+import com.github.h0tk3y.betterParse.lexer.LiteralToken
+import com.github.h0tk3y.betterParse.lexer.literalToken
+import com.github.h0tk3y.betterParse.lexer.regexToken
+import com.github.h0tk3y.betterParse.parser.Parser
 import kotlin.enums.enumEntries
-import me.alllex.parsus.parser.Grammar
-import me.alllex.parsus.parser.Parser
 import me.alllex.parsus.parser.map
-import me.alllex.parsus.parser.or
-import me.alllex.parsus.parser.times
-import me.alllex.parsus.parser.unaryMinus
-import me.alllex.parsus.token.LiteralToken
-import me.alllex.parsus.token.Token
-import me.alllex.parsus.token.literalToken
-import me.alllex.parsus.token.regexToken
 
-object GraphQlGrammar : Grammar<ExecutableDocument>() {
+abstract class GraphQlGrammar<A> : Grammar<A>() {
 
     // Lexer
-    @Suppress("unused") private val ws by regexToken("[\\s\\,]+", ignored = true)
+    @Suppress("unused") private val ws by regexToken("[\\s\\,]+", ignore = true)
     private val spread by literalToken("...")
     private val lbrace by literalToken("{")
     private val rbrace by literalToken("}")
@@ -77,15 +77,24 @@ object GraphQlGrammar : Grammar<ExecutableDocument>() {
     private val at by literalToken("@")
     private val amp by literalToken("&")
 
-    private val nameToken: Token by regexToken("[A-Za-z][A-Za-z0-9]*", name = "name")
+    private val typeToken by literalToken("type")
+    private val enumToken by literalToken("enum")
     private val nullToken by literalToken("null")
     private val trueToken by literalToken("true")
     private val falseToken by literalToken("false")
-    private val name by nameToken map { Name(it.text) }
-
+    private val directiveToken by literalToken("directive")
+    private val fragment by literalToken("fragment")
+    private val schema by literalToken("schema")
+    private val extend by literalToken("extend")
+    private val on by literalToken("on")
+    private val scalar = literalToken("scalar")
+    private val implements = literalToken("implements")
+    private val repeatable = literalToken("repeatable")
+    private val nameToken by regexToken("name", "[A-Za-z][A-Za-z0-9]*")
+    private val name by nameToken.map { Name(it.text) }
     // 2.2 https://spec.graphql.org/October2021/#sec-Document
 
-    private val executableDocument: Parser<ExecutableDocument> by
+    val executableDocument: Parser<ExecutableDocument> by
         ::executableDefinition.oneOrMore map { ExecutableDocument(it) }
 
     private val executableDefinition: Parser<ExecutableDefinition> by
@@ -147,21 +156,17 @@ object GraphQlGrammar : Grammar<ExecutableDocument>() {
     private val fragmentSpread by -spread * ::fragmentName.ref map { FragmentSpread(it) }
 
     private val fragmentDefinition: Parser<FragmentDefinition> by
-        -literalToken("fragment") *
-            ::fragmentName.ref *
-            ::typeCondition.ref *
-            ::directives.ref *
-            selectionSet map
+        -fragment * ::fragmentName.ref * ::typeCondition.ref * ::directives.ref * selectionSet map
             { (fragmentName, on, directives, selectionSet) ->
                 FragmentDefinition(fragmentName, on, selectionSet, directives)
             }
 
     private val fragmentName by
-        regexToken("(?!on$)[A-Za-z][A-Za-z0-9]*", name = "spreadName") map { Name(it.text) }
+        regexToken("fragmentName", "(?!on$)[A-Za-z][A-Za-z0-9]*") map { Name(it.text) }
 
     // 2.8.1 https://spec.graphql.org/October2021/#sec-Type-Conditions
 
-    private val typeCondition: Parser<NamedType> by -literalToken("on") * name map { NamedType(it) }
+    private val typeCondition: Parser<NamedType> by -on * name map { NamedType(it) }
 
     // 2.8.2 https://spec.graphql.org/October2021/#sec-Inline-Fragments
 
@@ -187,19 +192,19 @@ object GraphQlGrammar : Grammar<ExecutableDocument>() {
 
     // TODO: https://spec.graphql.org/October2021/#sec-Int-Value
     private val intValue by
-        regexToken("(-?0)|(-?[1-9][0-9]*)", name = "int") map { IntValue(it.text.toLong()) }
+        regexToken("int", "(-?0)|(-?[1-9][0-9]*)") map { IntValue(it.text.toLong()) }
 
     // TODO: https://spec.graphql.org/October2021/#sec-Float-Value exponents
     private val floatValue by
-        regexToken("((-?0)|(-?[1-9][0-9]*))(\\.[0-9]*)", name = "float") map
+        regexToken("float", "((-?0)|(-?[1-9][0-9]*))(\\.[0-9]*)") map
             {
                 FloatValue(it.text.toDouble())
             }
 
     private val booleanValue by
-        regexToken("true|false", name = "boolean") map { BooleanValue(it.text.toBoolean()) }
+        regexToken("boolean", "true|false") map { BooleanValue(it.text.toBoolean()) }
 
-    private val nullValue by literalToken("null") map { NullValue }
+    private val nullValue by nullToken map { NullValue }
 
     // TODO: https://spec.graphql.org/October2021/#sec-Enum-Value
     private val enumValue by
@@ -207,7 +212,7 @@ object GraphQlGrammar : Grammar<ExecutableDocument>() {
 
     // TODO: https://spec.graphql.org/October2021/#sec-String-Value
 
-    val stringValue = string map { StringValue(it) }
+    val stringValue: Parser<StringValue> = string map { StringValue(it) }
 
     private val listValue by -lsqb * value.zeroOrMore * -rsqb map { ListValue(it) }
 
@@ -217,7 +222,8 @@ object GraphQlGrammar : Grammar<ExecutableDocument>() {
                 ObjectValue(linkedMapOf(*it.toTypedArray()))
             }
 
-    private val objectField by name * -colon * value map { ObjectField(it.first, it.second) }
+    private val objectField by
+        name * -colon * value map { (name, value) -> ObjectField(name, value) }
 
     // 2.10 Variables https://spec.graphql.org/October2021/#sec-Language.Variables
 
@@ -258,7 +264,8 @@ object GraphQlGrammar : Grammar<ExecutableDocument>() {
 
     // 3 Type System
 
-    val typeSystemDocument = ::typeSystemDefinition.oneOrMore map { SchemaDocument(it) }
+    val typeSystemDocument: Parser<SchemaDocument> =
+        ::typeSystemDefinition.oneOrMore map { SchemaDocument(it) }
 
     // TODO: Directives
     private val typeSystemDefinition: Parser<TypeSystemDefinition> by
@@ -271,8 +278,6 @@ object GraphQlGrammar : Grammar<ExecutableDocument>() {
 
     private val typeSystemExtension by ::schemaExtension or ::typeExtension
 
-    override val root: Parser<ExecutableDocument> by executableDocument
-
     // 3.2 Description
 
     private val description by string
@@ -281,7 +286,7 @@ object GraphQlGrammar : Grammar<ExecutableDocument>() {
 
     private val schemaDefinition by
         description.opt *
-            -literalToken("schema") *
+            -schema *
             directives *
             -lbrace *
             ::rootOperationTypeDefinition.oneOrMore *
@@ -299,8 +304,8 @@ object GraphQlGrammar : Grammar<ExecutableDocument>() {
     // 3.3.2 Schema Extension
 
     private val schemaExtension by
-        -literalToken("extend") *
-            -literalToken("schema") *
+        -extend *
+            -schema *
             directives *
             (-lbrace * ::rootOperationTypeDefinition.oneOrMore * -rbrace).opt map
             { (directives, rootOperationTypes) ->
@@ -331,13 +336,13 @@ object GraphQlGrammar : Grammar<ExecutableDocument>() {
     // 3.5 Scalars https://spec.graphql.org/October2021/#sec-Scalars
 
     private val scalarTypeDefinition: Parser<ScalarTypeDefinition> by
-        description.opt * -literalToken("scalar") * name * directives map
+        description.opt * -scalar * name * directives map
             { (description, name, directives) ->
                 ScalarTypeDefinition(name, directives, description)
             }
 
     private val scalarTypeExtension: Parser<TypeExtension> by
-        -literalToken("extend") * -literalToken("scalar") * name * directives map
+        -extend * -scalar * name * directives map
             { (name, directives) ->
                 ScalarTypeExtension(name, directives)
             }
@@ -346,7 +351,7 @@ object GraphQlGrammar : Grammar<ExecutableDocument>() {
 
     val objectTypeDefinition by
         description.opt *
-            -literalToken("type") *
+            -typeToken *
             name *
             ::implementsInterfaces.opt *
             directives *
@@ -361,8 +366,7 @@ object GraphQlGrammar : Grammar<ExecutableDocument>() {
                 )
             }
 
-    private val implementsInterfaces by
-        -literalToken("implements") * -amp.opt * ::namedType.separatedBy(amp)
+    private val implementsInterfaces by -implements * -amp.opt * ::namedType.separatedBy(amp)
 
     private val fieldsDefinition = -lbrace * ::fieldDefinition.oneOrMore * -rbrace
 
@@ -385,7 +389,7 @@ object GraphQlGrammar : Grammar<ExecutableDocument>() {
     // 3.9 Enums
 
     private val enumTypeDefinition by
-        description.opt * -literalToken("enum") * name * directives * ::enumValuesDefinition.opt map
+        description.opt * -enumToken * name * directives * ::enumValuesDefinition.opt map
             { (description, name, directives, values) ->
                 EnumTypeDefinition(name, values ?: emptyList(), directives, description)
             }
@@ -402,12 +406,12 @@ object GraphQlGrammar : Grammar<ExecutableDocument>() {
 
     private val directiveDefinition by
         description.opt *
-            -literalToken("directive") *
+            -directiveToken *
             -at *
             name *
             arguments.opt *
-            literalToken("repeatable").opt *
-            literalToken("on") *
+            repeatable.opt *
+            on *
             ::directiveLocations.ref
 
     private val directiveLocations by ::directiveLocation.oneOrMore
@@ -419,6 +423,14 @@ object GraphQlGrammar : Grammar<ExecutableDocument>() {
     private val typeSystemDirectiveLocation: Parser<TypeSystemDirectiveLocation> by parseEnum()
 }
 
+object ExecutableGraphQlGrammar : GraphQlGrammar<ExecutableDocument>() {
+    override val rootParser: Parser<ExecutableDocument> = executableDocument
+}
+
+object SchemaGraphQlGrammar : GraphQlGrammar<SchemaDocument>() {
+    override val rootParser: Parser<SchemaDocument> = typeSystemDocument
+}
+
 private inline fun <reified E : Enum<E>> parseEnum(
     noinline literal: E.() -> String = { name }
 ): Parser<E> {
@@ -428,5 +440,7 @@ private inline fun <reified E : Enum<E>> parseEnum(
     }
 }
 
-private fun <E : Enum<E>> E.parser(literal: E.() -> String): Parser<E> =
-    LiteralToken(literal()).map { this@parser }
+private fun <E : Enum<E>> E.parser(literal: E.() -> String): Parser<E> {
+    val name = literal()
+    return LiteralToken(name, name).map { this@parser }
+}
