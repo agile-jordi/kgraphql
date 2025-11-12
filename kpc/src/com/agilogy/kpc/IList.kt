@@ -2,9 +2,9 @@ package com.agilogy.kpc
 
 sealed class IList<out A> : List<A> {
 
-    private class Cons<out A>(val head: A, val tail: IList<A>, override val size: Int) : IList<A>()
+    class Cons<out A>(val head: A, val tail: IList<A>, override val size: Int) : IList<A>()
 
-    private object Nil : IList<Nothing>() {
+    object Nil : IList<Nothing>() {
         override val size: Int = 0
     }
 
@@ -72,8 +72,6 @@ sealed class IList<out A> : List<A> {
 
     fun toList() = this
 
-    fun toKotlinList(): List<A> = this.asIterable().toList()
-
     companion object {
         val Nil: IList<Nothing> = IList.Nil
 
@@ -86,3 +84,13 @@ fun <A> Iterable<A>.toIList() = reversed().fold(IList.Nil as IList<A>) { acc, a 
 operator fun <A> A.plus(l: IList<A>): IList<A> = IList(this, l)
 
 fun <A> iListOf(vararg a: A): IList<A> = a.foldRight(IList.Nil as IList<A>) { a, acc -> a + acc }
+
+class IListIterator<out A>(private var list: IList<A>) : Iterator<A> {
+    override fun next(): A =
+        when (val l = list) {
+            is IList.Cons<A> -> l.head.also { list = l.tail }
+            IList.Nil -> throw NoSuchElementException("List is empty")
+        }
+
+    override fun hasNext(): Boolean = list.isNotEmpty()
+}

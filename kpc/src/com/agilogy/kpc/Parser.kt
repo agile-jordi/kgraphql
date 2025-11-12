@@ -3,6 +3,7 @@ package com.agilogy.kpc
 import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
+import kotlin.jvm.JvmName
 
 abstract class Parser<out A> {
 
@@ -56,10 +57,13 @@ abstract class Parser<out A> {
     operator fun unaryMinus(): Parser<Unit> = map {}
 
     fun zeroOrMoreSeparatedBy(separator: Parser<*>): Parser<IList<A>> =
-        oneOrMoreSeparatedBy(separator).map { it as IList<A> } or success(IList.Nil)
+        oneOrMoreSeparatedBy(separator).map { it.toList() } or success(IList.Nil)
 
     fun oneOrMoreSeparatedBy(separator: Parser<*>): Parser<INonEmptyList<A>> =
         this * (-separator * this).zeroOrMore map { (h, t) -> INonEmptyList(h, t) }
+
+    fun times(n: Int): Parser<IList<A>> =
+        if (n <= 0) success(IList.Nil) else (this * times(n - 1)) map { (h, t) -> h + t }
 
     // -- Companion Object -------------------------------------------------------------------------
 
@@ -115,5 +119,26 @@ fun firstNonMatchingIndex(expected: String, input: String, offset: Int): Int? {
     return if (input.length - offset >= expected.length) null else input.length - offset
 }
 
+@JvmName("times")
+operator fun <A, B> Parser<A>.times(other: Parser<B>): Parser<Pair<A, B>> = product(other)
+
+@JvmName("timesUnitParser")
+operator fun <A> Parser<A>.times(other: Parser<Unit>): Parser<A> =
+    product(other) map { (a, _) -> a }
+
+@JvmName("unitParserTimes")
+operator fun <A> Parser<Unit>.times(other: Parser<A>): Parser<A> =
+    product(other) map { (_, t) -> t }
+
 val <A> (() -> Parser<A>).ref: Parser<A>
     get() = ParserReference(this)
+
+class ParserReference<out A> internal constructor(parserProvider: () -> Parser<A>) : Parser<A>() {
+    val parser: Parser<A> by lazy(parserProvider)
+
+    override fun run(location: Location): ParseResult<A> = parser.run(location)
+}
+
+infix fun <A> Parser<A>.or(other: Parser<A>): Parser<A> = Parser { l ->
+    run(l).getOrElse { error -> if (error.isCommitted) error else other.run(l) }
+}
