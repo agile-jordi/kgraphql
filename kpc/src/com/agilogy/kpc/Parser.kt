@@ -1,7 +1,6 @@
 package com.agilogy.kpc
 
 import arrow.core.Either
-import arrow.core.NonEmptyList
 import arrow.core.left
 import arrow.core.right
 
@@ -39,11 +38,11 @@ abstract class Parser<out A> {
 
     // -- Combinators -----------------------------------------------------------------------------
 
-    val zeroOrMore: Parser<List<A>>
-        get() = this * { zeroOrMore }.ref map { (h, t) -> h + t } or success(emptyList())
+    val zeroOrMore: Parser<IList<A>>
+        get() = this * { zeroOrMore }.ref map { (h, t) -> h + t } or success(IList.Nil)
 
-    val oneOrMore: Parser<NonEmptyList<A>>
-        get() = this * zeroOrMore map { (h, t) -> NonEmptyList(h, t) }
+    val oneOrMore: Parser<INonEmptyList<A>>
+        get() = this * zeroOrMore map { (h, t) -> INonEmptyList(h, t) }
 
     infix fun <B> map(f: (A) -> B): Parser<B> = flatMap { success(f(it)) }
 
@@ -56,11 +55,11 @@ abstract class Parser<out A> {
 
     operator fun unaryMinus(): Parser<Unit> = map {}
 
-    fun zeroOrMoreSeparatedBy(separator: Parser<*>): Parser<List<A>> =
-        oneOrMoreSeparatedBy(separator).map { it as List<A> } or success(emptyList())
+    fun zeroOrMoreSeparatedBy(separator: Parser<*>): Parser<IList<A>> =
+        oneOrMoreSeparatedBy(separator).map { it as IList<A> } or success(IList.Nil)
 
-    fun oneOrMoreSeparatedBy(separator: Parser<*>): Parser<NonEmptyList<A>> =
-        this * (-separator * this).zeroOrMore map { (h, t) -> NonEmptyList(h, t) }
+    fun oneOrMoreSeparatedBy(separator: Parser<*>): Parser<INonEmptyList<A>> =
+        this * (-separator * this).zeroOrMore map { (h, t) -> INonEmptyList(h, t) }
 
     // -- Companion Object -------------------------------------------------------------------------
 

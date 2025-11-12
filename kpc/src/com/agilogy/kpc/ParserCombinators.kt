@@ -2,8 +2,8 @@ package com.agilogy.kpc
 
 import kotlin.jvm.JvmName
 
-fun <A> Parser<A>.times(n: Int): Parser<List<A>> =
-    if (n <= 0) Parser.success(emptyList()) else (this@times * times(n - 1)) map { (h, t) -> h + t }
+fun <A> Parser<A>.times(n: Int): Parser<IList<A>> =
+    if (n <= 0) Parser.success(IList.Nil) else (this@times * times(n - 1)) map { (h, t) -> h + t }
 
 val <A> Parser<A>.slice: Parser<String>
     get() = TODO()

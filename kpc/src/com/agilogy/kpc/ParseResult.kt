@@ -1,13 +1,13 @@
 package com.agilogy.kpc
 
 sealed interface ParseResult<out A> {
-    data class Error(val stack: List<Pair<Location, String>>, val isCommitted: Boolean) :
+    data class Error(val stack: IList<Pair<Location, String>>, val isCommitted: Boolean) :
         ParseResult<Nothing> {
         fun push(location: Location, message: String) = copy(stack = (location to message) + stack)
 
         fun label(message: String) =
             Error(
-                stack.lastOrNull()?.let { (l, _) -> listOf(l to message) } ?: emptyList(),
+                stack.lastOrNull()?.let { (l, _) -> iListOf(l to message) } ?: IList.Nil,
                 isCommitted,
             )
 
@@ -37,11 +37,12 @@ sealed interface ParseResult<out A> {
         /* Builds a collapsed version of the given error stack -
          * messages at the same location have their messages merged,
          * separated by semicolons */
-        fun collapseStack(s: List<Pair<Location, String>>): List<Map.Entry<Location, String>> =
+        fun collapseStack(s: IList<Pair<Location, String>>): IList<Map.Entry<Location, String>> =
             s.groupBy { it.first }
                 .mapValues { it.value.joinToString("; ") { it.second } }
                 .asIterable()
                 .sortedBy { it.key.offset }
+                .toIList()
 
         fun formatLoc(l: Location): String = "${l.line}:${l.column}"
     }

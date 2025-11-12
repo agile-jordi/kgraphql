@@ -12,7 +12,7 @@ data class Location(val input: String, val offset: Int) {
     fun advanceBy(n: Int) = copy(offset = offset + n)
 
     fun toError(message: String, isCommitted: Boolean): ParseResult.Error =
-        ParseResult.Error(listOf(this to message), isCommitted)
+        ParseResult.Error(iListOf(this to message), isCommitted)
 
     /* Returns the line corresponding to this location */
     val currentLine: String
