@@ -1,9 +1,22 @@
 package com.agilogy.kgraphql.executable.validation
 
 import arrow.core.toNonEmptyListOrThrow
+import com.agilogy.kgraphql.domain.type.NamedType
 import com.agilogy.kgraphql.executable.ExecutableDefinition
 import com.agilogy.kgraphql.executable.ExecutableDocument
+import com.agilogy.kgraphql.executable.Field
+import com.agilogy.kgraphql.executable.FragmentDefinition
+import com.agilogy.kgraphql.executable.FragmentSpread
+import com.agilogy.kgraphql.executable.InlineFragment
+import com.agilogy.kgraphql.executable.OperationDefinition
+import com.agilogy.kgraphql.executable.Selection
+import com.agilogy.kgraphql.executable.SelectionSet
+import com.agilogy.kgraphql.schema.ObjectTypeDefinition
+import com.agilogy.kgraphql.schema.SchemaDocument
+import com.agilogy.kgraphql.schema.TypeDefinition
+import com.agilogy.kgraphql.schema.TypeDefinitionWithFields
 
+context(schema: SchemaDocument)
 fun ExecutableDocument.validate(): List<ExecutableDocumentValidationError> =
     listOfNotNull(
             // 5.2 Operations
@@ -31,4 +44,65 @@ fun ExecutableDocument.validate(): List<ExecutableDocumentValidationError> =
         )
         .flatten()
 
-fun ExecutableDefinition.validate() = listOf<ExecutableDocumentValidationError>()
+context(schema: SchemaDocument)
+fun ExecutableDefinition.validate(): List<ExecutableDocumentValidationError> =
+    when (this) {
+        is FragmentDefinition -> this.validate()
+        is OperationDefinition -> this.validate()
+    }
+
+context(schema: SchemaDocument)
+fun OperationDefinition.validate(): List<ExecutableDocumentValidationError> {
+    val type = schema.schemaDefinition.operationTypeName(operationType)
+    return if (type == null) listOf(UnsupportedOperation(operationType))
+    else selectionSet.validate(Path.root / nameOrId, type.definition as ObjectTypeDefinition)
+}
+
+context(schema: SchemaDocument)
+fun FragmentDefinition.validate(): List<ExecutableDocumentValidationError> {
+    val type = typeCondition.definition as TypeDefinitionWithFields
+    return selectionSet.validate(Path.root / name, type)
+}
+
+context(schema: SchemaDocument)
+fun SelectionSet.validate(
+    path: Path,
+    type: TypeDefinitionWithFields,
+): List<ExecutableDefinitionValidationError> =
+    selections.toList().flatMap { it.validate(path, type) }
+
+context(schema: SchemaDocument)
+fun Selection.validate(
+    path: Path,
+    type: TypeDefinitionWithFields,
+): List<ExecutableDefinitionValidationError> =
+    when (this) {
+        is Field -> validateField(path, type)
+        is FragmentSpread -> validateFragmentSpread()
+        is InlineFragment -> validateInlineFragment(path, type)
+    }
+
+fun Field.validateField(
+    path: Path,
+    type: TypeDefinitionWithFields,
+): List<ExecutableDefinitionValidationError> {
+    // https://spec.graphql.org/October2021/#sec-Field-Selections
+    val definition = type.field(name)
+    return if (definition == null) listOf(FieldDoesNotExist(path / name.value, type))
+    else emptyList()
+}
+
+fun FragmentSpread.validateFragmentSpread(): List<ExecutableDefinitionValidationError> = emptyList()
+
+context(schema: SchemaDocument)
+fun InlineFragment.validateInlineFragment(
+    path: Path,
+    type: TypeDefinitionWithFields,
+): List<ExecutableDefinitionValidationError> {
+    val actualType = typeCondition?.let { it.definition as TypeDefinitionWithFields } ?: type
+    return selectionSet.validate(path, actualType)
+}
+
+context(schema: SchemaDocument)
+val NamedType.definition: TypeDefinition?
+    get() = schema.type(name)

@@ -2,6 +2,7 @@ package com.agilogy.kgraphql.executable.validation
 
 import arrow.core.NonEmptyList
 import com.agilogy.kgraphql.domain.Name
+import com.agilogy.kgraphql.domain.OperationType
 import com.agilogy.kgraphql.executable.OperationDefinition
 import com.agilogy.kgraphql.schema.TypeDefinitionWithFields
 
@@ -20,19 +21,12 @@ data object AnonymousNotSingleOperation : ExecutableDocumentValidationError {
     override val path = Path.root
 }
 
-data class ExecutableDefinitionErrors(
-    val definition: Name,
-    val errors: NonEmptyList<ExecutableDefinitionError>,
-) : ExecutableDocumentValidationError {
-    override val path = Path.root / definition.value
+data class UnsupportedOperation(val operationType: OperationType) :
+    ExecutableDocumentValidationError {
+    override val path = Path.root / operationType.name
 }
 
-sealed interface ExecutableDefinitionError {
-    val path: Path
-}
+sealed interface ExecutableDefinitionValidationError : ExecutableDocumentValidationError
 
-data class FieldDoesNotExist(
-    override val path: Path,
-    val type: TypeDefinitionWithFields,
-    val field: Name,
-) : ExecutableDocumentValidationError
+data class FieldDoesNotExist(override val path: Path, val type: TypeDefinitionWithFields) :
+    ExecutableDefinitionValidationError

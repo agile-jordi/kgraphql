@@ -24,6 +24,19 @@ data class SchemaDocument(val definitions: NonEmptyList<TypeSystemDefinitionOrEx
 
     val schemaDefinition: SchemaDefinition by lazy {
         schemaDefinitions.firstOrNull()
+            ?: types
+                .mapNotNull { typeDefinition ->
+                    OperationType.entries
+                        .find { it.defaultOperatonTypeName == typeDefinition.name.value }
+                        ?.let {
+                            RootOperationTypeDefinition(
+                                it,
+                                NamedType(Name(it.defaultOperatonTypeName)),
+                            )
+                        }
+                }
+                .ifEmpty { null }
+                ?.let { SchemaDefinition(it) }
             ?: throw IllegalArgumentException(
                 "No schema definition found and no default root operation types"
             )
@@ -84,12 +97,13 @@ data class SchemaDefinition(
     override val description: String? = null,
 ) : TypeSystemDefinition {
     val queryType: NamedType =
-        rootOperationTypeDefinitions.find { it.operation == OperationType.QUERY }?.type
+        operationTypeName(OperationType.QUERY)
             ?: throw IllegalArgumentException("Missing query root operation definition")
-    val mutationType: NamedType? =
-        rootOperationTypeDefinitions.find { it.operation == OperationType.QUERY }?.type
-    val subscriptionType: NamedType? =
-        rootOperationTypeDefinitions.find { it.operation == OperationType.QUERY }?.type
+    val mutationType: NamedType? = operationTypeName(OperationType.MUTATION)
+    val subscriptionType: NamedType? = operationTypeName(OperationType.SUBSCRIPTION)
+
+    fun operationTypeName(operation: OperationType) =
+        rootOperationTypeDefinitions.find { it.operation == operation }?.type
 
     override fun withDescription(description: String?): SchemaDefinition =
         copy(description = description)
@@ -167,6 +181,8 @@ data class ScalarTypeExtension(val name: Name, val directives: List<Directive> =
 // 3.6 Objects
 sealed interface TypeDefinitionWithFields : TypeDefinition {
     val fields: NonEmptyList<FieldDefinition>
+
+    fun field(name: Name): FieldDefinition? = fields.find { it.name == name }
 }
 
 data class ObjectTypeDefinition(
@@ -176,8 +192,6 @@ data class ObjectTypeDefinition(
     override val directives: List<Directive> = emptyList(),
     override val description: String? = null,
 ) : TypeDefinitionWithFields {
-
-    fun field(name: Name): FieldDefinition? = fields.find { it.name == name }
 
     override fun withDescription(description: String?): ObjectTypeDefinition =
         copy(description = description)

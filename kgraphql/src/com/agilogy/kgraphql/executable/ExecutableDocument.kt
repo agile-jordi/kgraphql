@@ -38,11 +38,14 @@ data class OperationDefinition(
     val variableDefinitions: List<VariableDefinition> = emptyList(),
     val directives: List<Directive> = emptyList(),
 ) : ExecutableDefinition {
-    override val nameOrId: Name = name ?: Name(operationType.name)
+    override val nameOrId: Name = name ?: Name(operationType.defaultOperatonTypeName)
 }
 
 // 2.4 Selection Sets
-data class SelectionSet(val selections: NonEmptyList<Selection>)
+data class SelectionSet(val selections: NonEmptyList<Selection>) {
+    val fields: List<Field>
+        get() = selections.filterIsInstance<Field>()
+}
 
 sealed interface Selection
 
@@ -64,7 +67,7 @@ typealias Argument = Pair<Name, Value>
 typealias Alias = Name
 
 // 2.8 Fragments
-
+// https://spec.graphql.org/October2021/#sec-Language.Fragments
 data class FragmentSpread(val name: Name, val directives: List<Directive> = emptyList()) : Selection
 
 data class FragmentDefinition(

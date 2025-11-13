@@ -4,9 +4,12 @@ import arrow.core.Either
 import arrow.core.getOrElse
 import arrow.core.toNonEmptyListOrThrow
 import com.agilogy.kgraphql.domain.Name
+import com.agilogy.kgraphql.domain.OperationType
+import com.agilogy.kgraphql.executable.validation.Path.Companion.root
 import com.agilogy.kgraphql.parser.parseGraphQlExecutableDocument
 import com.agilogy.kgraphql.parser.parseGraphQlSchemaDocument
 import com.agilogy.kgraphql.schema.ObjectTypeDefinition
+import com.agilogy.kgraphql.schema.SchemaDocument
 import com.agilogy.kpc.ParseResult
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -30,48 +33,57 @@ class ExecutableDocumentValidationTest {
     // https://spec.graphql.org/October2021/#sec-Operation-Name-Uniqueness
 
     @Test
-    fun example103() {
-        assertEquals(
-            emptyList(),
-            parseAndValidate(
-                """
-                query getDogName { dog { name } }
-                query getOwnerName { dog { owner { name } } }
-                """
-                    .trimIndent()
-            ),
-        )
-    }
+    fun example103() =
+        context(schema) {
+            assertEquals(
+                emptyList(),
+                parseAndValidate(
+                    """
+                    query getDogName { dog { name } }
+                    query getOwnerName { dog { owner { name } } }
+                    """
+                        .trimIndent()
+                ),
+            )
+        }
 
     @Test
-    fun counterExample104() {
-        val doc =
-            parse(
-                """
-                query getName { dog { name } }
-                query getName { dog { owner { name } } }
-                """
-                    .trimIndent()
-            )
-        val name = Name("getName")
-        val operations = doc.operations.toNonEmptyListOrThrow()
-        assertEquals(listOf(DuplicateOperationName(name, operations)), doc.validate())
-    }
+    fun counterExample104() =
+        context(schema) {
+            val doc =
+                parse(
+                    """
+                    query getName { dog { name } }
+                    query getName { dog { owner { name } } }
+                    """
+                        .trimIndent()
+                )
+            val name = Name("getName")
+            val operations = doc.operations.toNonEmptyListOrThrow()
+            assertEquals(listOf(DuplicateOperationName(name, operations)), doc.validate())
+        }
 
     @Test
-    fun counterExample105() {
-        val doc =
-            parse(
-                """
-                query dogOperation { dog { name } }
-                mutation dogOperation { mutateDog { id } }
-                """
-                    .trimIndent()
+    fun counterExample105() =
+        context(schema) {
+            val doc =
+                parse(
+                    """
+                    query dogOperation { dog { name } }
+                    mutation dogOperation { mutateDog { id } }
+                    """
+                        .trimIndent()
+                )
+            val name = Name("dogOperation")
+            val operations = doc.operations.toNonEmptyListOrThrow()
+            assertEquals(
+                listOf(
+                    DuplicateOperationName(name, operations),
+                    UnsupportedOperation(OperationType.MUTATION),
+                ),
+                doc.validate(),
             )
-        val name = Name("dogOperation")
-        val operations = doc.operations.toNonEmptyListOrThrow()
-        assertEquals(listOf(DuplicateOperationName(name, operations)), doc.validate())
-    }
+        }
 
     // 5.2.2 Anonymous Operation Definitions
 
@@ -79,22 +91,24 @@ class ExecutableDocumentValidationTest {
     // https://spec.graphql.org/October2021/#sec-Lone-Anonymous-Operation
 
     @Test
-    fun example106() {
-        assertEquals(emptyList(), parseAndValidate(""" { dog { name } } """.trimIndent()))
-    }
+    fun example106() =
+        context(schema) {
+            assertEquals(emptyList(), parseAndValidate(""" { dog { name } } """.trimIndent()))
+        }
 
     @Test
-    fun counterExample107() {
-        val doc =
-            parse(
-                """
-                { dog { name } }
-                query getName { dog { owner { name } } }
-                """
-                    .trimIndent()
-            )
-        assertEquals(listOf(AnonymousNotSingleOperation), doc.validate())
-    }
+    fun counterExample107() =
+        context(schema) {
+            val doc =
+                parse(
+                    """
+                    { dog { name } }
+                    query getName { dog { owner { name } } }
+                    """
+                        .trimIndent()
+                )
+            assertEquals(listOf(AnonymousNotSingleOperation), doc.validate())
+        }
 
     // 5.3 Fields
 
@@ -102,36 +116,30 @@ class ExecutableDocumentValidationTest {
     // https://spec.graphql.org/October2021/#sec-Field-Selections
 
     @Test
-    fun counterExample113() {
-        val doc =
-            parse(
-                """
-                fragment fieldNotDefined on Dog { meowVolume }
-                fragment aliasedLyingFieldTargetNotDefined on Dog { barkVolume: kawVolume }
-                """
-                    .trimIndent()
+    fun counterExample113() =
+        context(schema) {
+            val doc =
+                parse(
+                    """
+                    fragment fieldNotDefined on Dog { meowVolume }
+                    fragment aliasedLyingFieldTargetNotDefined on Dog { barkVolume: kawVolume }
+                    """
+                        .trimIndent()
+                )
+            println(doc)
+            assertEquals(
+                listOf(
+                    FieldDoesNotExist(root / "fieldNotDefined" / "meowVolume", dog),
+                    FieldDoesNotExist(root / "aliasedLyingFieldTargetNotDefined" / "kawVolume", dog),
+                ),
+                doc.validate(),
             )
-        println(doc)
-        assertEquals(
-            listOf(
-                FieldDoesNotExist(
-                    "fragments" / "fieldNotDefined" / "meowVolume",
-                    dog,
-                    Name("meowVolume"),
-                ),
-                FieldDoesNotExist(
-                    "fragments" / "aliasedLyingFieldTargetNotDefined" / "kawVolume",
-                    dog,
-                    Name("barkVolume"),
-                ),
-            ),
-            doc.validate(),
-        )
-    }
+        }
 }
 
 private fun parse(document: String) = parseGraphQlExecutableDocument(document).getOrFail()
 
+context(_: SchemaDocument)
 private fun parseAndValidate(document: String) =
     parseGraphQlExecutableDocument(document).getOrFail().validate()
 
