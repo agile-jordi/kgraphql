@@ -1,6 +1,7 @@
 package com.agilogy.kgraphql.executable.validation
 
 import arrow.core.toNonEmptyListOrThrow
+import com.agilogy.kgraphql.executable.ExecutableDefinition
 import com.agilogy.kgraphql.executable.ExecutableDocument
 
 fun ExecutableDocument.validate(): List<ExecutableDocumentValidationError> =
@@ -26,5 +27,8 @@ fun ExecutableDocument.validate(): List<ExecutableDocumentValidationError> =
             // https://spec.graphql.org/October2021/#sec-Subscription-Operation-Definitions
             // TODO
 
+            definitions.toList().flatMap { it.validate() },
         )
         .flatten()
+
+fun ExecutableDefinition.validate() = listOf<ExecutableDocumentValidationError>()

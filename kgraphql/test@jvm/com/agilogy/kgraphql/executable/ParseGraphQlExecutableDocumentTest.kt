@@ -3,8 +3,8 @@ package com.agilogy.kgraphql.executable
 import arrow.core.Either
 import arrow.core.getOrElse
 import com.agilogy.kgraphql.executable.ExecutableDocumentSyntax.Companion.graphQl
-import com.agilogy.kgraphql.parser.ParseError
 import com.agilogy.kgraphql.parser.parseGraphQlExecutableDocument
+import com.agilogy.kpc.ParseResult
 import kotlin.test.Test
 import kotlin.test.fail
 import org.junit.jupiter.api.Assertions
@@ -422,7 +422,7 @@ class ParseGraphQlExecutableDocumentTest {
         )
     }
 
-    private fun <A> Either<ParseError, A>.getOrFail() = getOrElse {
-        fail("Failed to parse document: ${it.describe()}")
+    private fun <A> Either<ParseResult.Error, A>.getOrFail() = getOrElse {
+        fail("Failed to parse document:\n${it.show()}")
     }
 }

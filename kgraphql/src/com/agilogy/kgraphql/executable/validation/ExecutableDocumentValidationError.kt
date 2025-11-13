@@ -13,11 +13,22 @@ data class DuplicateOperationName(
     val name: Name,
     val operations: NonEmptyList<OperationDefinition>,
 ) : ExecutableDocumentValidationError {
-    override val path = Path.root
+    override val path = Path.root / name.value
 }
 
 data object AnonymousNotSingleOperation : ExecutableDocumentValidationError {
     override val path = Path.root
+}
+
+data class ExecutableDefinitionErrors(
+    val definition: Name,
+    val errors: NonEmptyList<ExecutableDefinitionError>,
+) : ExecutableDocumentValidationError {
+    override val path = Path.root / definition.value
+}
+
+sealed interface ExecutableDefinitionError {
+    val path: Path
 }
 
 data class FieldDoesNotExist(

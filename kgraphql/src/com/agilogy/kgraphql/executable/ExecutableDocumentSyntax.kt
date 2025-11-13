@@ -131,7 +131,7 @@ class ExecutableDocumentSyntax private constructor() : DirectiveSyntax, ValueSyn
         get() = FragmentSpread(Name(this))
 
     data class FragmentDefinitionBuilder(
-        val name: FragmentName,
+        val name: Name,
         val typeCondition: NamedType,
         val directives: List<Directive>,
     ) {

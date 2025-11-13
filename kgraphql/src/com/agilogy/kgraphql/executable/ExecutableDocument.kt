@@ -8,6 +8,7 @@ import com.agilogy.kgraphql.domain.type.NamedType
 import com.agilogy.kgraphql.domain.type.Type
 import com.agilogy.kgraphql.domain.value.Value
 import com.agilogy.kgraphql.domain.value.Variable
+import kotlin.getValue
 
 // GraphQL Language (Spec October 2021 §2) minimal AST model
 // https://spec.graphql.org/October2021/#ExecutableDocument
@@ -23,17 +24,22 @@ data class ExecutableDocument(val definitions: NonEmptyList<ExecutableDefinition
 
 // https://spec.graphql.org/October2021/#ExecutableDefinition
 
-sealed interface ExecutableDefinition
+sealed interface ExecutableDefinition {
+    val nameOrId: Name
+    val selectionSet: SelectionSet
+}
 
 // 2.3 Operations
 
 data class OperationDefinition(
     val operationType: OperationType = OperationType.QUERY,
-    val selectionSet: SelectionSet,
+    override val selectionSet: SelectionSet,
     val name: Name? = null,
     val variableDefinitions: List<VariableDefinition> = emptyList(),
     val directives: List<Directive> = emptyList(),
-) : ExecutableDefinition
+) : ExecutableDefinition {
+    override val nameOrId: Name = name ?: Name(operationType.name)
+}
 
 // 2.4 Selection Sets
 data class SelectionSet(val selections: NonEmptyList<Selection>)
@@ -61,17 +67,17 @@ typealias Alias = Name
 
 data class FragmentSpread(val name: Name, val directives: List<Directive> = emptyList()) : Selection
 
-typealias FragmentName = Name
-
 data class FragmentDefinition(
-    val name: FragmentName,
+    val name: Name,
     val typeCondition: NamedType,
-    val selectionSet: SelectionSet,
+    override val selectionSet: SelectionSet,
     val directives: List<Directive> = emptyList(),
 ) : ExecutableDefinition {
     init {
         require(name != Name("on"))
     }
+
+    override val nameOrId = name
 }
 
 data class InlineFragment(

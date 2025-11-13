@@ -63,9 +63,11 @@ sealed class IList<out A> : List<A> {
         return loop(this, 0, -1)
     }
 
-    override fun listIterator(): ListIterator<A> = toList().listIterator()
+    // TODO: Review
+    override fun listIterator(): ListIterator<A> = asIterable().toList().listIterator()
 
-    override fun listIterator(index: Int): ListIterator<A> = toList().listIterator(index)
+    override fun listIterator(index: Int): ListIterator<A> =
+        asIterable().toList().listIterator(index)
 
     override fun subList(fromIndex: Int, toIndex: Int): List<A> =
         toList().subList(fromIndex, toIndex)

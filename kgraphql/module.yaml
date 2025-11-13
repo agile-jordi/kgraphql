@@ -4,10 +4,10 @@ product:
 
 dependencies:
   - $libs.arrow.core
+  - ../kpc
 
 dependencies@jvm:
-  - $libs.parsus
-  - $libs.betterParser
+  - ../kpc
 
 settings:
   kotlin:

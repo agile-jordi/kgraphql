@@ -58,7 +58,11 @@ internal fun SchemaDocument.defaultRootOperationTypesSchema(): SchemaDefinition?
 
 // https://spec.graphql.org/October2021/#TypeSystemDefinitionOrExtension
 
-sealed interface TypeSystemDefinition : TypeSystemDefinitionOrExtension
+sealed interface TypeSystemDefinition : TypeSystemDefinitionOrExtension {
+    val description: String?
+
+    fun withDescription(description: String?): TypeSystemDefinition
+}
 
 // 3.1 Type System Extensions
 
@@ -77,7 +81,7 @@ sealed interface TypeSystemExtension : TypeSystemDefinitionOrExtension
 data class SchemaDefinition(
     val rootOperationTypeDefinitions: List<RootOperationTypeDefinition> = emptyList(),
     val directives: Directives = emptyList(),
-    val description: String? = null,
+    override val description: String? = null,
 ) : TypeSystemDefinition {
     val queryType: NamedType =
         rootOperationTypeDefinitions.find { it.operation == OperationType.QUERY }?.type
@@ -86,6 +90,9 @@ data class SchemaDefinition(
         rootOperationTypeDefinitions.find { it.operation == OperationType.QUERY }?.type
     val subscriptionType: NamedType? =
         rootOperationTypeDefinitions.find { it.operation == OperationType.QUERY }?.type
+
+    override fun withDescription(description: String?): SchemaDefinition =
+        copy(description = description)
 }
 
 data class RootOperationTypeDefinition(val operation: OperationType, val type: NamedType)
@@ -101,7 +108,6 @@ data class SchemaExtension(
 
 sealed interface TypeDefinition : TypeSystemDefinition {
     val name: Name
-    val description: String?
     val directives: List<Directive>
 
     val isInput: Boolean
@@ -148,6 +154,9 @@ data class ScalarTypeDefinition(
         val ID = ScalarTypeDefinition(Name("ID"))
         val builtInScalars = setOf(Int, Float, String, Boolean, ID)
     }
+
+    override fun withDescription(description: String?): ScalarTypeDefinition =
+        copy(description = description)
 }
 
 // 3.5.6 Scalar Extensions
@@ -169,6 +178,9 @@ data class ObjectTypeDefinition(
 ) : TypeDefinitionWithFields {
 
     fun field(name: Name): FieldDefinition? = fields.find { it.name == name }
+
+    override fun withDescription(description: String?): ObjectTypeDefinition =
+        copy(description = description)
 }
 
 data class FieldDefinition(
@@ -204,7 +216,10 @@ data class InterfaceTypeDefinition(
     val implementsInterfaces: List<NamedType> = emptyList(),
     override val directives: List<Directive> = emptyList(),
     override val description: String? = null,
-) : TypeDefinitionWithFields
+) : TypeDefinitionWithFields {
+    override fun withDescription(description: String?): InterfaceTypeDefinition =
+        copy(description = description)
+}
 
 // 3.7.1 Interface Extensions
 
@@ -222,7 +237,10 @@ data class UnionTypeDefinition(
     val memberTypes: NonEmptyList<NamedType>,
     override val directives: List<Directive> = emptyList(),
     override val description: String? = null,
-) : TypeDefinition
+) : TypeDefinition {
+    override fun withDescription(description: String?): UnionTypeDefinition =
+        copy(description = description)
+}
 
 // 3.8.1 Union Extensions
 
@@ -239,7 +257,10 @@ data class EnumTypeDefinition(
     val enumValues: List<EnumValueDefinition>,
     override val directives: List<Directive> = emptyList(),
     override val description: String? = null,
-) : PrimitiveTypeDefinition
+) : PrimitiveTypeDefinition {
+    override fun withDescription(description: String?): EnumTypeDefinition =
+        copy(description = description)
+}
 
 data class EnumValueDefinition(
     val name: Name,
@@ -262,7 +283,10 @@ data class InputObjectTypeDefinition(
     val inputFields: List<InputValueDefinition> = emptyList(),
     override val directives: List<Directive> = emptyList(),
     override val description: String? = null,
-) : TypeDefinition
+) : TypeDefinition {
+    override fun withDescription(description: String?): InputObjectTypeDefinition =
+        copy(description = description)
+}
 
 // 3.10.1 Input Object Extensions
 
@@ -284,8 +308,12 @@ data class DirectiveDefinition(
     val locations: List<DirectiveLocation>,
     val arguments: List<InputValueDefinition> = emptyList(),
     val repeatable: Boolean = false,
-    val description: String? = null,
+    override val description: String? = null,
 ) : TypeSystemDefinition {
+
+    override fun withDescription(description: String?): DirectiveDefinition =
+        copy(description = description)
+
     companion object {
         val skip =
             DirectiveDefinition(

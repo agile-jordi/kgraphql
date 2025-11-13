@@ -1,8 +1,8 @@
 package com.agilogy.kgraphql.parser
 
+import arrow.core.Either
 import arrow.core.tail
 import com.agilogy.kgraphql.domain.Directive
-import com.agilogy.kgraphql.domain.Directives
 import com.agilogy.kgraphql.domain.Name
 import com.agilogy.kgraphql.domain.OperationType
 import com.agilogy.kgraphql.domain.type.ListType
@@ -29,7 +29,7 @@ import com.agilogy.kgraphql.executable.OperationDefinition
 import com.agilogy.kgraphql.executable.Selection
 import com.agilogy.kgraphql.executable.SelectionSet
 import com.agilogy.kgraphql.executable.VariableDefinition
-import com.agilogy.kgraphql.parser.StringParser.string
+import com.agilogy.kgraphql.schema.DirectiveDefinition
 import com.agilogy.kgraphql.schema.EnumTypeDefinition
 import com.agilogy.kgraphql.schema.EnumValueDefinition
 import com.agilogy.kgraphql.schema.ExecutableDirectiveLocation
@@ -47,63 +47,52 @@ import com.agilogy.kgraphql.schema.TypeExtension
 import com.agilogy.kgraphql.schema.TypeSystemDefinition
 import com.agilogy.kgraphql.schema.TypeSystemDefinitionOrExtension
 import com.agilogy.kgraphql.schema.TypeSystemDirectiveLocation
-import com.github.h0tk3y.betterParse.combinators.map
-import com.github.h0tk3y.betterParse.combinators.or
-import com.github.h0tk3y.betterParse.combinators.times
-import com.github.h0tk3y.betterParse.combinators.unaryMinus
-import com.github.h0tk3y.betterParse.grammar.Grammar
-import com.github.h0tk3y.betterParse.lexer.LiteralToken
-import com.github.h0tk3y.betterParse.lexer.literalToken
-import com.github.h0tk3y.betterParse.lexer.regexToken
-import com.github.h0tk3y.betterParse.parser.Parser
+import com.agilogy.kpc.IList
+import com.agilogy.kpc.INonEmptyList
+import com.agilogy.kpc.ParseResult
+import com.agilogy.kpc.Parser
+import com.agilogy.kpc.ParserSyntax
+import com.agilogy.kpc.literalToken
+import com.agilogy.kpc.opt
+import com.agilogy.kpc.or
+import com.agilogy.kpc.quotedString
+import com.agilogy.kpc.ref
+import com.agilogy.kpc.times
+import com.agilogy.kpc.token
+import com.agilogy.kpc.trippleQuotedString
 import kotlin.enums.enumEntries
-import me.alllex.parsus.parser.map
 
-abstract class GraphQlGrammar<A> : Grammar<A>() {
+fun parseGraphQlExecutableDocument(
+    document: String
+): Either<ParseResult.Error, ExecutableDocument> =
+    GraphQlKGrammar.executableDocument.parseCompletely(document)
+
+fun parseGraphQlSchemaDocument(document: String): Either<ParseResult.Error, SchemaDocument> =
+    GraphQlKGrammar.typeSystemDocument.parseCompletely(document)
+
+object GraphQlKGrammar : ParserSyntax {
 
     // Lexer
-    @Suppress("unused") private val ws by regexToken("[\\s\\,]+", ignore = true)
-    private val spread by literalToken("...")
-    private val lbrace by literalToken("{")
-    private val rbrace by literalToken("}")
-    private val lparen by literalToken("(")
-    private val rparen by literalToken(")")
-    private val lsqb by literalToken("[")
-    private val rsqb by literalToken("]")
-    private val colon by literalToken(":")
-    private val dollar by literalToken("$")
-    private val excl by literalToken("!")
-    private val equals by literalToken("=")
-    private val at by literalToken("@")
-    private val amp by literalToken("&")
+    @Suppress("unused") private val ws by regexToken("[\\s\\,]+")
 
-    private val typeToken by literalToken("type")
-    private val enumToken by literalToken("enum")
-    private val nullToken by literalToken("null")
-    private val trueToken by literalToken("true")
-    private val falseToken by literalToken("false")
-    private val directiveToken by literalToken("directive")
-    private val fragment by literalToken("fragment")
-    private val schema by literalToken("schema")
-    private val extend by literalToken("extend")
-    private val on by literalToken("on")
-    private val scalar = literalToken("scalar")
-    private val implements = literalToken("implements")
     private val repeatable = literalToken("repeatable")
-    private val nameToken by regexToken("name", "[A-Za-z][A-Za-z0-9]*")
-    private val name by nameToken.map { Name(it.text) }
+    private val sName by regexToken("[A-Za-z][A-Za-z0-9]*")
+    private val name by sName map { Name(it) }
+    private val string = (trippleQuotedString or quotedString).token
+
     // 2.2 https://spec.graphql.org/October2021/#sec-Document
 
     val executableDocument: Parser<ExecutableDocument> by
-        ::executableDefinition.oneOrMore map { ExecutableDocument(it) }
+        ::executableDefinition.ref.oneOrMore map { ExecutableDocument(it.toNonEmptyList()) }
 
     private val executableDefinition: Parser<ExecutableDefinition> by
-        ::operationDefinition or ::fragmentDefinition
+        ::operationDefinition.ref or ::fragmentDefinition.ref
 
     // 2.3 https://spec.graphql.org/October2021/#sec-Language.Operations
 
     private val operationDefinition: Parser<OperationDefinition> by
-        ::typedOperation or ::selectionSet.map { OperationDefinition(OperationType.QUERY, it) }
+        ::typedOperation.ref or
+            ::selectionSet.ref.map { OperationDefinition(OperationType.QUERY, it) }
 
     private val typedOperation: Parser<OperationDefinition> by
         ::operationType.ref *
@@ -113,65 +102,67 @@ abstract class GraphQlGrammar<A> : Grammar<A>() {
             ::selectionSet.ref map
             { (opType, name, variables, directives, sel) ->
                 OperationDefinition(opType, sel, name, variables, directives)
-            }
+            } scope
+            "typedOperation"
 
     private val operationType: Parser<OperationType> by parseEnum { label }
 
     // 2.4 https://spec.graphql.org/October2021/#sec-Selection-Sets
 
     private val selectionSet: Parser<SelectionSet> by
-        -lbrace * ::selection.ref.oneOrMore * -rbrace map { SelectionSet(it) }
+        "{" * ::selection.ref.oneOrMore * "}" map { SelectionSet(it.toNonEmptyList()) }
 
-    private val selection: Parser<Selection> by ::field.ref or ::inlineFragment or ::fragmentSpread
+    private val selection: Parser<Selection> by
+        ::field.ref or ::inlineFragment.ref.attempt() or ::fragmentSpread.ref
 
     // 2.5 https://spec.graphql.org/October2021/#sec-Language.Fields
 
     private val field: Parser<Field> by
-        ::alias.opt * name * ::arguments.opt * selectionSet.opt map
+        ::alias.ref.attempt().opt * name.scope("name") * ::arguments.ref.opt * selectionSet.opt map
             { (alias, name, args, sel) ->
                 //                val (alias, name) = if (aliasOrName2 == null) null to aliasOrName1
                 // else aliasOrName1
                 // to aliasOrName2
                 Field(
-                    alias = alias,
                     name = name,
                     arguments = args?.toMap() ?: emptyMap(),
                     selectionSet = sel,
+                    alias,
                 )
             }
 
     // 2.6 https://spec.graphql.org/October2021/#sec-Language.Arguments
 
-    private val arguments: Parser<List<Argument>> by -lparen * ::argument.oneOrMore * -rparen
+    private val arguments: Parser<List<Argument>> by
+        ("(" * ::argument.ref.oneOrMoreSeparatedBy(",".opt) * ")").scope("arguments")
 
     private val argument: Parser<Argument> by
-        name * -colon * ::value.ref map { (n, v) -> Argument(n, v) }
+        name * ":" * ::value.ref map { (n, v) -> Argument(n, v) }
 
     // 2.7 https://spec.graphql.org/October2021/#sec-Field-Alias
 
-    private val alias = name * -colon
+    private val alias = name * ":"
 
     // 2.8 https://spec.graphql.org/October2021/#sec-Language.Fragments
 
-    private val fragmentSpread by -spread * ::fragmentName.ref map { FragmentSpread(it) }
+    private val fragmentSpread by "..." * ::fragmentName.ref map { FragmentSpread(it) }
 
     private val fragmentDefinition: Parser<FragmentDefinition> by
-        -fragment * ::fragmentName.ref * ::typeCondition.ref * ::directives.ref * selectionSet map
+        "fragment" * ::fragmentName.ref * ::typeCondition.ref * ::directives.ref * selectionSet map
             { (fragmentName, on, directives, selectionSet) ->
                 FragmentDefinition(fragmentName, on, selectionSet, directives)
             }
 
-    private val fragmentName by
-        regexToken("fragmentName", "(?!on$)[A-Za-z][A-Za-z0-9]*") map { Name(it.text) }
+    private val fragmentName by regexToken("(?!on$)[A-Za-z][A-Za-z0-9]*") map { Name(it) }
 
     // 2.8.1 https://spec.graphql.org/October2021/#sec-Type-Conditions
 
-    private val typeCondition: Parser<NamedType> by -on * name map { NamedType(it) }
+    private val typeCondition: Parser<NamedType> by "on" * name map { NamedType(it) }
 
     // 2.8.2 https://spec.graphql.org/October2021/#sec-Inline-Fragments
 
     private val inlineFragment: Parser<InlineFragment> by
-        -spread * typeCondition.opt * ::directives.ref * ::selectionSet.ref map
+        "..." * typeCondition.opt * ::directives.ref * ::selectionSet.ref map
             { (on, directives, selectionSet) ->
                 InlineFragment(on, selectionSet, directives)
             }
@@ -179,83 +170,77 @@ abstract class GraphQlGrammar<A> : Grammar<A>() {
     // 2.9 https://spec.graphql.org/October2021/#sec-Input-Values
     // TODO https://spec.graphql.org/October2021/#sec-Input-Values
     private val value: Parser<Value> by
-        ::variable or
+        ::variable.ref or
             // floatValue must go before intValue
-            ::floatValue or
-            ::intValue or
-            ::stringValue or
-            ::booleanValue or
-            ::nullValue or
-            ::enumValue or
-            ::listValue or
-            ::objectValue
+            ::floatValue.ref or
+            ::intValue.ref or
+            ::stringValue.ref or
+            ::booleanValue.ref or
+            ::nullValue.ref or
+            ::enumValue.ref or
+            ::listValue.ref or
+            ::objectValue.ref
 
     // TODO: https://spec.graphql.org/October2021/#sec-Int-Value
-    private val intValue by
-        regexToken("int", "(-?0)|(-?[1-9][0-9]*)") map { IntValue(it.text.toLong()) }
+    private val intValue by regexToken("(-?0)|(-?[1-9][0-9]*)") map { IntValue(it.toLong()) }
 
     // TODO: https://spec.graphql.org/October2021/#sec-Float-Value exponents
     private val floatValue by
-        regexToken("float", "((-?0)|(-?[1-9][0-9]*))(\\.[0-9]*)") map
-            {
-                FloatValue(it.text.toDouble())
-            }
+        regexToken("((-?0)|(-?[1-9][0-9]*))(\\.[0-9]*)") map { FloatValue(it.toDouble()) }
 
-    private val booleanValue by
-        regexToken("boolean", "true|false") map { BooleanValue(it.text.toBoolean()) }
+    private val booleanValue by regexToken("true|false") map { BooleanValue(it.toBoolean()) }
 
-    private val nullValue by nullToken map { NullValue }
+    private val nullValue by "null".token map { NullValue }
 
     // TODO: https://spec.graphql.org/October2021/#sec-Enum-Value
     private val enumValue by
-        nameToken.butNot(trueToken, falseToken, nullToken) map { EnumValue(Name(it.text)) }
+        sName.butNot("true".token, "false".token, nullValue) map { EnumValue(Name(it)) }
 
     // TODO: https://spec.graphql.org/October2021/#sec-String-Value
 
     val stringValue: Parser<StringValue> = string map { StringValue(it) }
 
-    private val listValue by -lsqb * value.zeroOrMore * -rsqb map { ListValue(it) }
+    private val listValue by "[" * value.zeroOrMoreSeparatedBy(",".opt) * "]" map { ListValue(it) }
 
     val objectValue by
-        -lbrace * ::objectField.zeroOrMore * -rbrace map
+        "{" * ::objectField.ref.zeroOrMoreSeparatedBy(",".opt) * "}" map
             {
                 ObjectValue(linkedMapOf(*it.toTypedArray()))
             }
 
-    private val objectField by
-        name * -colon * value map { (name, value) -> ObjectField(name, value) }
+    private val objectField by name * ":" * value map { (name, value) -> ObjectField(name, value) }
 
     // 2.10 Variables https://spec.graphql.org/October2021/#sec-Language.Variables
 
-    private val variable by -dollar * name map { Variable(it) }
+    private val variable by "$" * name map { Variable(it) }
 
-    private val variableDefinitions by
-        (-lparen * ::variableDefinition.zeroOrMore * -rparen).opt map { it ?: emptyList() }
+    private val variableDefinitions: Parser<IList<VariableDefinition>> by
+        ("(" * ::variableDefinition.ref.zeroOrMore * ")").opt map { it ?: IList.Nil }
 
     private val variableDefinition by
-        variable * -colon * ::type.ref * ::defaultValue.opt * ::directives.ref map
+        variable * ":" * ::type.ref * ::defaultValue.ref.opt * ::directives.ref map
             { (v, type, defaultValue, directives) ->
                 VariableDefinition(v, type, defaultValue, directives)
             }
 
-    private val defaultValue by -equals * value
+    private val defaultValue by "=" * value
 
     // 2.11 Type References https://spec.graphql.org/October2021/#sec-Type-References
 
-    private val type by ::namedType.ref or ::listType.ref or ::nonNullType.ref
+    private val type by ::nonNullType.ref.attempt() or ::listType.ref or ::namedType.ref
 
     private val namedType: Parser<NamedType> by name.map { NamedType(it) }
 
-    private val listType: Parser<ListType> by -lsqb * ::type.ref * -rsqb map { ListType(it) }
+    private val listType: Parser<ListType> by "[" * ::type.ref * "]" map { ListType(it) }
 
-    private val nonNullType by (namedType * -excl) or (listType * -excl)
+    private val nonNullType by (namedType * "!") or (listType * "!")
 
     // 2.12 Directives https://spec.graphql.org/October2021/#sec-Language.Directives
 
-    private val directives: Parser<Directives> by ::directive.zeroOrMore
+    private val directives: Parser<IList<Directive>> by ::directive.ref.zeroOrMore
 
     private val directive: Parser<Directive> by
-        -at * name * arguments.opt map
+        "@" * name * arguments.opt map
             { (name, args) ->
                 Directive(name, args?.toMap() ?: emptyMap())
             }
@@ -265,18 +250,22 @@ abstract class GraphQlGrammar<A> : Grammar<A>() {
     // 3 Type System
 
     val typeSystemDocument: Parser<SchemaDocument> =
-        ::typeSystemDefinition.oneOrMore map { SchemaDocument(it) }
+        ::typeSystemDefinition.ref.oneOrMore map { SchemaDocument(it.toNonEmptyList()) }
 
     // TODO: Directives
     private val typeSystemDefinition: Parser<TypeSystemDefinition> by
-        ::schemaDefinition or ::typeDefinition // or ::directiveDefinition
+        ::description.ref.opt *
+            (::schemaDefinition.ref or ::typeDefinition.ref) map // or ::directiveDefinition
+            { (description, typeDefinition) ->
+                typeDefinition.withDescription(description)
+            }
 
     // 3.1 Type System Extensions
 
     private val typeSystemDefinitionOrExtension: Parser<TypeSystemDefinitionOrExtension> =
-        ::typeSystemDefinition or ::typeSystemExtension
+        ::typeSystemDefinition.ref or ::typeSystemExtension.ref
 
-    private val typeSystemExtension by ::schemaExtension or ::typeExtension
+    private val typeSystemExtension by ::schemaExtension.ref or ::typeExtension.ref
 
     // 3.2 Description
 
@@ -284,30 +273,25 @@ abstract class GraphQlGrammar<A> : Grammar<A>() {
 
     // 3.3 Schema
 
-    private val schemaDefinition by
-        description.opt *
-            -schema *
-            directives *
-            -lbrace *
-            ::rootOperationTypeDefinition.oneOrMore *
-            -rbrace map
-            { (description, directives, rootOperationTypes) ->
-                SchemaDefinition(rootOperationTypes, directives, description)
+    private val schemaDefinition: Parser<SchemaDefinition> by
+        "schema" * directives * "{" * ::rootOperationTypeDefinition.ref.oneOrMore * "}" map
+            { (directives, rootOperationTypes) ->
+                SchemaDefinition(rootOperationTypes, directives)
             }
 
     private val rootOperationTypeDefinition by
-        operationType * -colon * namedType map
+        operationType * ":" * namedType map
             { (operationType, namedType) ->
                 RootOperationTypeDefinition(operationType, namedType)
             }
 
     // 3.3.2 Schema Extension
 
-    private val schemaExtension by
-        -extend *
-            -schema *
+    private val schemaExtension: Parser<SchemaExtension> by
+        "extend" *
+            "schema" *
             directives *
-            (-lbrace * ::rootOperationTypeDefinition.oneOrMore * -rbrace).opt map
+            ("{" * ::rootOperationTypeDefinition.ref.oneOrMore * "}").opt map
             { (directives, rootOperationTypes) ->
                 SchemaExtension(rootOperationTypes ?: emptyList(), directives)
             }
@@ -315,12 +299,12 @@ abstract class GraphQlGrammar<A> : Grammar<A>() {
     // 3.4 Types https://spec.graphql.org/October2021/#sec-Types
 
     private val typeDefinition: Parser<TypeDefinition> by
-        ::scalarTypeDefinition or
+        ::scalarTypeDefinition.ref or
             //            or ::scalarTypeDefinition
-            ::objectTypeDefinition or
+            ::objectTypeDefinition.ref or
             //            or ::interfaceTypeDefinition
             //            or ::unionTypeDefinition
-            ::enumTypeDefinition
+            ::enumTypeDefinition.ref
     //            or ::inputObjectTypeDefinition
 
     // 3.4.3 Type Extensions
@@ -336,67 +320,63 @@ abstract class GraphQlGrammar<A> : Grammar<A>() {
     // 3.5 Scalars https://spec.graphql.org/October2021/#sec-Scalars
 
     private val scalarTypeDefinition: Parser<ScalarTypeDefinition> by
-        description.opt * -scalar * name * directives map
-            { (description, name, directives) ->
-                ScalarTypeDefinition(name, directives, description)
+        "scalar" * name * directives map
+            { (name, directives) ->
+                ScalarTypeDefinition(name, directives)
             }
 
     private val scalarTypeExtension: Parser<TypeExtension> by
-        -extend * -scalar * name * directives map
+        "extend" * "scalar" * name * directives map
             { (name, directives) ->
                 ScalarTypeExtension(name, directives)
             }
 
     // 3.6 Objects https://spec.graphql.org/October2021/#sec-Objects
 
-    val objectTypeDefinition by
-        description.opt *
-            -typeToken *
-            name *
-            ::implementsInterfaces.opt *
-            directives *
-            ::fieldsDefinition.ref map
-            { (description, name, interfaces, directives, fields) ->
+    val objectTypeDefinition: Parser<ObjectTypeDefinition> by
+        "type" * name * ::implementsInterfaces.ref.opt * directives * ::fieldsDefinition.ref map
+            { (name, interfaces, directives, fields) ->
                 ObjectTypeDefinition(
                     name,
                     interfaces ?: emptyList(),
-                    fields,
+                    fields.toNonEmptyList(),
                     directives,
-                    description,
                 )
             }
 
-    private val implementsInterfaces by -implements * -amp.opt * ::namedType.separatedBy(amp)
+    private val implementsInterfaces by
+        "implements" * "&".opt * ::namedType.ref.zeroOrMoreSeparatedBy("&".token)
 
-    private val fieldsDefinition = -lbrace * ::fieldDefinition.oneOrMore * -rbrace
+    private val fieldsDefinition = "{" * ::fieldDefinition.ref.oneOrMore * "}"
 
-    val fieldDefinition by
-        description.opt * name * ::argumentsDefinition.opt * -colon * type * directives map
+    val fieldDefinition: Parser<FieldDefinition> by
+        description.opt * name * ::argumentsDefinition.ref.opt * ":" * type * directives map
             { (description, name, arguments, type, directives) ->
                 FieldDefinition(name, type, arguments ?: emptyList(), directives, description)
             }
 
     // 3.6.1
 
-    private val argumentsDefinition by -lparen * ::inputValueDefinition.ref.oneOrMore * -rparen
+    private val argumentsDefinition by "(" * ::inputValueDefinition.ref.oneOrMore * ")"
 
-    private val inputValueDefinition by
-        description.opt * name * -colon * ::type.ref * defaultValue.opt * directives map
+    private val inputValueDefinition: Parser<InputValueDefinition> by
+        description.opt * name * ":" * ::type.ref * defaultValue.opt * directives map
             { (description, name, type, defaultValue, directives) ->
                 InputValueDefinition(name, type, defaultValue, directives, description)
             }
 
     // 3.9 Enums
 
-    private val enumTypeDefinition by
-        description.opt * -enumToken * name * directives * ::enumValuesDefinition.opt map
-            { (description, name, directives, values) ->
-                EnumTypeDefinition(name, values ?: emptyList(), directives, description)
+    private val enumTypeDefinition: Parser<EnumTypeDefinition> by
+        "enum" * name * directives * ::enumValuesDefinition.ref.opt map
+            { (name, directives, values) ->
+                EnumTypeDefinition(name, values ?: emptyList(), directives)
             }
 
-    private val enumValuesDefinition by -lbrace * ::enumValueDefinition.oneOrMore * -rbrace
+    private val enumValuesDefinition: Parser<INonEmptyList<EnumValueDefinition>> by
+        "{" * ::enumValueDefinition.ref.oneOrMore * "}"
 
-    private val enumValueDefinition by
+    private val enumValueDefinition: Parser<EnumValueDefinition> by
         description.opt * enumValue * ::directives.ref map
             { (description, values, directives) ->
                 EnumValueDefinition(values.name, directives, description)
@@ -404,32 +384,33 @@ abstract class GraphQlGrammar<A> : Grammar<A>() {
 
     // 3.13 Directives
 
-    private val directiveDefinition by
+    private val directiveDefinition: Parser<DirectiveDefinition> by
         description.opt *
-            -directiveToken *
-            -at *
+            "directive" *
+            "@" *
             name *
             arguments.opt *
             repeatable.opt *
-            on *
-            ::directiveLocations.ref
+            "on" *
+            ::directiveLocations.ref map { TODO() }
 
-    private val directiveLocations by ::directiveLocation.oneOrMore
+    private val directiveLocations by ::directiveLocation.ref.oneOrMore
 
-    private val directiveLocation by ::executableDirectiveLocation or ::typeSystemDirectiveLocation
+    private val directiveLocation by
+        ::executableDirectiveLocation.ref or ::typeSystemDirectiveLocation.ref
 
     private val executableDirectiveLocation: Parser<ExecutableDirectiveLocation> by parseEnum()
 
     private val typeSystemDirectiveLocation: Parser<TypeSystemDirectiveLocation> by parseEnum()
 }
 
-object ExecutableGraphQlGrammar : GraphQlGrammar<ExecutableDocument>() {
-    override val rootParser: Parser<ExecutableDocument> = executableDocument
-}
-
-object SchemaGraphQlGrammar : GraphQlGrammar<SchemaDocument>() {
-    override val rootParser: Parser<SchemaDocument> = typeSystemDocument
-}
+// object ExecutableGraphQlGrammar : GraphQlGrammar<ExecutableDocument>() {
+//    override val rootParser: Parser<ExecutableDocument> = executableDocument
+// }
+//
+// object SchemaGraphQlGrammar : GraphQlGrammar<SchemaDocument>() {
+//    override val rootParser: Parser<SchemaDocument> = typeSystemDocument
+// }
 
 private inline fun <reified E : Enum<E>> parseEnum(
     noinline literal: E.() -> String = { name }
@@ -442,5 +423,24 @@ private inline fun <reified E : Enum<E>> parseEnum(
 
 private fun <E : Enum<E>> E.parser(literal: E.() -> String): Parser<E> {
     val name = literal()
-    return LiteralToken(name, name).map { this@parser }
+    return literalToken(name).map { this@parser }
+}
+
+fun regexToken(s: String): Parser<String> = regexToken(Regex(s))
+
+fun regexToken(r: Regex): Parser<String> = Parser.regex(r).token
+
+fun <A> Parser<A>.butNot(vararg parsers: Parser<*>) = Parser { l ->
+    val res = this.run(l)
+    if (res is ParseResult.Error) res
+    else {
+        val exclusion =
+            parsers.firstNotNullOfOrNull { parser -> parser.run(l) as? ParseResult.Success }
+        if (exclusion != null)
+            l.toError(
+                "Unexpected ${l.input.substring(l.offset, l.offset + exclusion.length)}",
+                false,
+            )
+        else res
+    }
 }

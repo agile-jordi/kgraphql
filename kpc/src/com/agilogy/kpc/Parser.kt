@@ -1,8 +1,12 @@
 package com.agilogy.kpc
 
 import arrow.core.Either
+import arrow.core.Tuple4
+import arrow.core.Tuple5
 import arrow.core.left
 import arrow.core.right
+import com.agilogy.kpc.Parser.Companion.string
+import com.agilogy.kpc.Parser.Companion.success
 import kotlin.jvm.JvmName
 
 abstract class Parser<out A> {
@@ -22,7 +26,9 @@ abstract class Parser<out A> {
 
     fun label(msg: String): Parser<A> = Parser { l -> run(l).mapError { it.label(msg) } }
 
-    fun scope(message: String): Parser<A> = Parser { l -> run(l).mapError { it.push(l, message) } }
+    infix fun scope(message: String): Parser<A> = Parser { l ->
+        run(l).mapError { it.push(l, message) }
+    }
 
     fun <B> flatMap(f: (A) -> Parser<B>): Parser<B> = Parser { l ->
         when (val result = run(l)) {
@@ -62,8 +68,8 @@ abstract class Parser<out A> {
     fun oneOrMoreSeparatedBy(separator: Parser<*>): Parser<INonEmptyList<A>> =
         this * (-separator * this).zeroOrMore map { (h, t) -> INonEmptyList(h, t) }
 
-    fun times(n: Int): Parser<IList<A>> =
-        if (n <= 0) success(IList.Nil) else (this * times(n - 1)) map { (h, t) -> h + t }
+    fun repeat(n: Int): Parser<IList<A>> =
+        if (n <= 0) success(IList.Nil) else (this * repeat(n - 1)) map { (h, t) -> h + t }
 
     // -- Companion Object -------------------------------------------------------------------------
 
@@ -119,16 +125,61 @@ fun firstNonMatchingIndex(expected: String, input: String, offset: Int): Int? {
     return if (input.length - offset >= expected.length) null else input.length - offset
 }
 
-@JvmName("times")
-operator fun <A, B> Parser<A>.times(other: Parser<B>): Parser<Pair<A, B>> = product(other)
+fun literalToken(s: String): Parser<String> = string(s).token
 
-@JvmName("timesUnitParser")
+val <A> Parser<A>.unit: Parser<Unit>
+    get() = map {}
+
+val String.token: Parser<Unit>
+    get() = string(this).token.unit
+
+val String.opt: Parser<Unit>
+    get() = string(this).token.unit.opt
+
+val <A> Parser<A>.opt: Parser<A?>
+    @JvmName("aParserOpt") get() = this or success(null)
+
+val Parser<Unit>.opt: Parser<Unit>
+    @JvmName("unitParserOpt") get() = this or success(Unit)
+
+@JvmName("timesUnit")
 operator fun <A> Parser<A>.times(other: Parser<Unit>): Parser<A> =
     product(other) map { (a, _) -> a }
+
+@JvmName("timesUnit")
+operator fun <A> Parser<A>.times(other: String): Parser<A> =
+    product(string(other).token) map { (a, _) -> a }
+
+@JvmName("times")
+operator fun <A, B> Parser<A>.times(other: Parser<B>): Parser<Pair<A, B>> = product(other)
 
 @JvmName("unitParserTimes")
 operator fun <A> Parser<Unit>.times(other: Parser<A>): Parser<A> =
     product(other) map { (_, t) -> t }
+
+@JvmName("unitParserTimes")
+operator fun <A> String.times(other: Parser<A>): Parser<A> =
+    literalToken(this).product(other) map { (_, t) -> t }
+
+@JvmName("unitParserTimes")
+operator fun String.times(other: String): Parser<Unit> =
+    string(this).token.product(other.token) map { (_, t) -> t }
+
+@JvmName("times2")
+operator fun <A, B, C> Parser<Pair<A, B>>.times(other: Parser<C>): Parser<Triple<A, B, C>> =
+    product(other) map { (ab, c) -> Triple(ab.first, ab.second, c) }
+
+@JvmName("times3")
+operator fun <A, B, C, D> Parser<Triple<A, B, C>>.times(
+    other: Parser<D>
+): Parser<Tuple4<A, B, C, D>> =
+    product(other) map { (abc, d) -> Tuple4(abc.first, abc.second, abc.third, d) }
+
+@JvmName("times4")
+operator fun <A, B, C, D, E> Parser<Tuple4<A, B, C, D>>.times(
+    other: Parser<E>
+): Parser<Tuple5<A, B, C, D, E>> =
+    product(other) map { (abcd, e) -> Tuple5(abcd.first, abcd.second, abcd.third, abcd.fourth, e) }
 
 val <A> (() -> Parser<A>).ref: Parser<A>
     get() = ParserReference(this)

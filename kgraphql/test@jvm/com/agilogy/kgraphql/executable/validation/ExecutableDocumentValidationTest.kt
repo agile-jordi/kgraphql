@@ -4,10 +4,10 @@ import arrow.core.Either
 import arrow.core.getOrElse
 import arrow.core.toNonEmptyListOrThrow
 import com.agilogy.kgraphql.domain.Name
-import com.agilogy.kgraphql.parser.ParseError
 import com.agilogy.kgraphql.parser.parseGraphQlExecutableDocument
 import com.agilogy.kgraphql.parser.parseGraphQlSchemaDocument
 import com.agilogy.kgraphql.schema.ObjectTypeDefinition
+import com.agilogy.kpc.ParseResult
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.fail
@@ -17,7 +17,7 @@ class ExecutableDocumentValidationTest {
     val schema =
         parseGraphQlSchemaDocument(this.javaClass.getResource("example101.graphql")!!.readText())
             .getOrElse {
-                throw IllegalArgumentException("Failed to parse example schema: ${it.describe()}")
+                throw IllegalArgumentException("Failed to parse example schema:\n${it.show()}")
             }
 
     val dog: ObjectTypeDefinition = schema.type(Name("Dog"))!!.castOrThrow()
@@ -135,8 +135,8 @@ private fun parse(document: String) = parseGraphQlExecutableDocument(document).g
 private fun parseAndValidate(document: String) =
     parseGraphQlExecutableDocument(document).getOrFail().validate()
 
-private fun <A> Either<ParseError, A>.getOrFail() = getOrElse {
-    fail("Failed to parse document: ${it.describe()}")
+private fun <A> Either<ParseResult.Error, A>.getOrFail() = getOrElse {
+    fail("Failed to parse document:\n${it.show()}")
 }
 
 @Suppress("UNCHECKED_CAST") fun <A> Any.castOrThrow(): A = this as A
