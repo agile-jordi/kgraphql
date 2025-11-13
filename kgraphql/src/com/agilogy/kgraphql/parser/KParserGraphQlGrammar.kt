@@ -1,6 +1,7 @@
 package com.agilogy.kgraphql.parser
 
 import arrow.core.Either
+import arrow.core.NonEmptyList
 import arrow.core.tail
 import com.agilogy.kgraphql.domain.Directive
 import com.agilogy.kgraphql.domain.Name
@@ -48,7 +49,6 @@ import com.agilogy.kgraphql.schema.TypeSystemDefinition
 import com.agilogy.kgraphql.schema.TypeSystemDefinitionOrExtension
 import com.agilogy.kgraphql.schema.TypeSystemDirectiveLocation
 import com.agilogy.kpc.IList
-import com.agilogy.kpc.INonEmptyList
 import com.agilogy.kpc.ParseResult
 import com.agilogy.kpc.Parser
 import com.agilogy.kpc.ParserSyntax
@@ -373,7 +373,7 @@ object GraphQlKGrammar : ParserSyntax {
                 EnumTypeDefinition(name, values ?: emptyList(), directives)
             }
 
-    private val enumValuesDefinition: Parser<INonEmptyList<EnumValueDefinition>> by
+    private val enumValuesDefinition: Parser<NonEmptyList<EnumValueDefinition>> by
         "{" * ::enumValueDefinition.ref.oneOrMore * "}"
 
     private val enumValueDefinition: Parser<EnumValueDefinition> by

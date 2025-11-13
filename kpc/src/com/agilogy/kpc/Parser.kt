@@ -1,6 +1,7 @@
 package com.agilogy.kpc
 
 import arrow.core.Either
+import arrow.core.NonEmptyList
 import arrow.core.Tuple4
 import arrow.core.Tuple5
 import arrow.core.left
@@ -48,8 +49,8 @@ abstract class Parser<out A> {
     val zeroOrMore: Parser<IList<A>>
         get() = this * { zeroOrMore }.ref map { (h, t) -> h + t } or success(IList.Nil)
 
-    val oneOrMore: Parser<INonEmptyList<A>>
-        get() = this * zeroOrMore map { (h, t) -> INonEmptyList(h, t) }
+    val oneOrMore: Parser<NonEmptyList<A>>
+        get() = this * zeroOrMore map { (h, t) -> NonEmptyList(h, t) }
 
     infix fun <B> map(f: (A) -> B): Parser<B> = flatMap { success(f(it)) }
 
@@ -63,10 +64,10 @@ abstract class Parser<out A> {
     operator fun unaryMinus(): Parser<Unit> = map {}
 
     fun zeroOrMoreSeparatedBy(separator: Parser<*>): Parser<IList<A>> =
-        oneOrMoreSeparatedBy(separator).map { it.toList() } or success(IList.Nil)
+        oneOrMoreSeparatedBy(separator).map { it.toIList() } or success(IList.Nil)
 
-    fun oneOrMoreSeparatedBy(separator: Parser<*>): Parser<INonEmptyList<A>> =
-        this * (-separator * this).zeroOrMore map { (h, t) -> INonEmptyList(h, t) }
+    fun oneOrMoreSeparatedBy(separator: Parser<*>): Parser<NonEmptyList<A>> =
+        this * (-separator * this).zeroOrMore map { (h, t) -> NonEmptyList(h, t) }
 
     fun repeat(n: Int): Parser<IList<A>> =
         if (n <= 0) success(IList.Nil) else (this * repeat(n - 1)) map { (h, t) -> h + t }

@@ -1,5 +1,7 @@
 package com.agilogy.kpc
 
+import arrow.core.NonEmptyList
+
 sealed class IList<out A> : List<A> {
 
     class Cons<out A>(val head: A, val tail: IList<A>, override val size: Int) : IList<A>()
@@ -96,3 +98,6 @@ class IListIterator<out A>(private var list: IList<A>) : Iterator<A> {
 
     override fun hasNext(): Boolean = list.isNotEmpty()
 }
+
+fun <A> NonEmptyList<A>.toIList(): IList<A> =
+    this.foldRight(IList.Nil as IList<A>) { a, acc -> a + acc }
