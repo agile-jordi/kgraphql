@@ -1,9 +1,10 @@
 package com.agilogy.kgraphql.executable.validation
 
 import arrow.core.NonEmptyList
-import com.agilogy.kgraphql.domain.Name
-import com.agilogy.kgraphql.domain.OperationType
+import com.agilogy.kgraphql.common.Name
+import com.agilogy.kgraphql.common.OperationType
 import com.agilogy.kgraphql.executable.OperationDefinition
+import com.agilogy.kgraphql.schema.TypeDefinition
 import com.agilogy.kgraphql.schema.TypeDefinitionWithFields
 
 sealed interface ExecutableDocumentValidationError {
@@ -29,4 +30,7 @@ data class UnsupportedOperation(val operationType: OperationType) :
 sealed interface ExecutableDefinitionValidationError : ExecutableDocumentValidationError
 
 data class FieldDoesNotExist(override val path: Path, val type: TypeDefinitionWithFields) :
+    ExecutableDefinitionValidationError
+
+data class TypeDoesNotAdmitSelection(override val path: Path, val type: TypeDefinition) :
     ExecutableDefinitionValidationError

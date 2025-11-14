@@ -2,9 +2,9 @@ package com.agilogy.kgraphql.executable.execution
 
 import arrow.core.getOrElse
 import arrow.core.nonEmptyListOf
-import com.agilogy.kgraphql.domain.Name
-import com.agilogy.kgraphql.domain.type.NamedType
-import com.agilogy.kgraphql.domain.value.ObjectValue
+import com.agilogy.kgraphql.common.Name
+import com.agilogy.kgraphql.common.NamedType
+import com.agilogy.kgraphql.common.ObjectValue
 import com.agilogy.kgraphql.executable.ExecutableDocumentSyntax
 import com.agilogy.kgraphql.schema.ObjectTypeDefinition
 import com.agilogy.kgraphql.schema.ScalarTypeDefinition

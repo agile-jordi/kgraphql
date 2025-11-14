@@ -1,6 +1,6 @@
 package com.agilogy.kgraphql.executable.validation
 
-import com.agilogy.kgraphql.domain.Name
+import com.agilogy.kgraphql.common.Name
 import kotlin.jvm.JvmInline
 
 @JvmInline value class PathSegment(val name: String)

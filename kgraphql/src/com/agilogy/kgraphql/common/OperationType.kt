@@ -1,4 +1,4 @@
-package com.agilogy.kgraphql.domain
+package com.agilogy.kgraphql.common
 
 // GraphQL Language (Spec October 2021 §2) minimal AST model
 // https://spec.graphql.org/October2021/

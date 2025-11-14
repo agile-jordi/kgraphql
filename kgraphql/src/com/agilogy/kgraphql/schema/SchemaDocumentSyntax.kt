@@ -1,14 +1,14 @@
 package com.agilogy.kgraphql.schema
 
 import arrow.core.nonEmptyListOf
-import com.agilogy.kgraphql.domain.Directive
-import com.agilogy.kgraphql.domain.DirectiveSyntax
-import com.agilogy.kgraphql.domain.Name
-import com.agilogy.kgraphql.domain.type.NamedType
-import com.agilogy.kgraphql.domain.type.Type
-import com.agilogy.kgraphql.domain.type.TypeSyntax
-import com.agilogy.kgraphql.domain.value.Value
-import com.agilogy.kgraphql.domain.value.ValueSyntax
+import com.agilogy.kgraphql.common.Directive
+import com.agilogy.kgraphql.common.DirectiveSyntax
+import com.agilogy.kgraphql.common.Name
+import com.agilogy.kgraphql.common.NamedType
+import com.agilogy.kgraphql.common.Type
+import com.agilogy.kgraphql.common.TypeSyntax
+import com.agilogy.kgraphql.common.Value
+import com.agilogy.kgraphql.common.ValueSyntax
 
 class SchemaDocumentSyntax private constructor() : DirectiveSyntax, ValueSyntax, TypeSyntax {
     fun String.fieldDefinition(type: Type, description: String? = null): FieldDefinition =
@@ -28,11 +28,6 @@ class SchemaDocumentSyntax private constructor() : DirectiveSyntax, ValueSyntax,
 
     fun String.argument(type: Type, default: Value? = null, description: String? = null) =
         InputValueDefinition(Name(this), type, default, description = description)
-
-    infix fun InputValueDefinition.default(value: Value): InputValueDefinition {
-        require(this.defaultValue == null) { "Input value already has a default value" }
-        return copy(defaultValue = value)
-    }
 
     fun NamedType.directives(vararg directives: Directive) =
         TypeBuilder(this, directives = directives.toList())

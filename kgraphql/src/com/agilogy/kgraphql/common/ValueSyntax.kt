@@ -1,6 +1,4 @@
-package com.agilogy.kgraphql.domain.value
-
-import com.agilogy.kgraphql.domain.Name
+package com.agilogy.kgraphql.common
 
 // Value
 

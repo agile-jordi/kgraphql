@@ -3,11 +3,11 @@ package com.agilogy.kgraphql.schema.validation
 import arrow.core.NonEmptyList
 import arrow.core.toNonEmptyListOrNull
 import arrow.core.toNonEmptyListOrThrow
-import com.agilogy.kgraphql.domain.Name
-import com.agilogy.kgraphql.domain.type.ListType
-import com.agilogy.kgraphql.domain.type.NamedType
-import com.agilogy.kgraphql.domain.type.NonNullType
-import com.agilogy.kgraphql.domain.type.Type
+import com.agilogy.kgraphql.common.ListType
+import com.agilogy.kgraphql.common.Name
+import com.agilogy.kgraphql.common.NamedType
+import com.agilogy.kgraphql.common.NonNullType
+import com.agilogy.kgraphql.common.Type
 import com.agilogy.kgraphql.schema.FieldDefinition
 import com.agilogy.kgraphql.schema.InputValueDefinition
 import com.agilogy.kgraphql.schema.ObjectTypeDefinition

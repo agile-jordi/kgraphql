@@ -1,6 +1,4 @@
-package com.agilogy.kgraphql.domain.value
-
-import com.agilogy.kgraphql.domain.Name
+package com.agilogy.kgraphql.common
 
 // 2.9 Input Values - Arguments and Values
 
@@ -35,7 +33,5 @@ data class EnumValue(val name: Name) : Value
 data class ListValue(val values: List<Value>) : Value
 
 data class ObjectValue(val fields: LinkedHashMap<Name, Value>) : Value
-
-typealias ObjectField = Pair<Name, Value>
 
 data class Variable(val name: Name) : Value

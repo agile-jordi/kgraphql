@@ -1,7 +1,7 @@
 package com.agilogy.kgraphql.executable.validation
 
 import arrow.core.toNonEmptyListOrThrow
-import com.agilogy.kgraphql.domain.type.NamedType
+import com.agilogy.kgraphql.common.NamedType
 import com.agilogy.kgraphql.executable.ExecutableDefinition
 import com.agilogy.kgraphql.executable.ExecutableDocument
 import com.agilogy.kgraphql.executable.Field
@@ -82,27 +82,39 @@ fun Selection.validate(
         is InlineFragment -> validateInlineFragment(path, type)
     }
 
+context(schema: SchemaDocument)
 fun Field.validateField(
-    path: Path,
-    type: TypeDefinitionWithFields,
+    parentPath: Path,
+    owner: TypeDefinitionWithFields,
 ): List<ExecutableDefinitionValidationError> {
+    val path = parentPath / name
     // https://spec.graphql.org/October2021/#sec-Field-Selections
-    val definition = type.field(name)
-    return if (definition == null) listOf(FieldDoesNotExist(path / name.value, type))
-    else emptyList()
+    return owner.field(name)?.let { definition ->
+        val type =
+            definition.type.innerType.definition
+                ?: throw IllegalStateException(
+                    "Field $name has unknown inner type ${definition.type.innerType}"
+                )
+        if (type is TypeDefinitionWithFields) {
+            selectionSet?.validate(path, type)
+        } else listOf(TypeDoesNotAdmitSelection(path, type))
+    } ?: listOf(FieldDoesNotExist(path, owner))
 }
 
 fun FragmentSpread.validateFragmentSpread(): List<ExecutableDefinitionValidationError> = emptyList()
 
 context(schema: SchemaDocument)
 fun InlineFragment.validateInlineFragment(
-    path: Path,
+    parentPath: Path,
     type: TypeDefinitionWithFields,
 ): List<ExecutableDefinitionValidationError> {
     val actualType = typeCondition?.let { it.definition as TypeDefinitionWithFields } ?: type
-    return selectionSet.validate(path, actualType)
+    val segment = "...${typeCondition?.name?.value?.let{" on $it"}}"
+    return selectionSet.validate(parentPath / segment, actualType)
 }
 
 context(schema: SchemaDocument)
 val NamedType.definition: TypeDefinition?
     get() = schema.type(name)
+
+fun <A> (() -> A).runIf(predicate: (A) -> Boolean): A? = this().takeIf(predicate)

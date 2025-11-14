@@ -2,16 +2,16 @@ package com.agilogy.kgraphql.executable
 
 import arrow.core.nonEmptyListOf
 import arrow.core.toNonEmptyListOrNull
-import com.agilogy.kgraphql.domain.Directive
-import com.agilogy.kgraphql.domain.DirectiveSyntax
-import com.agilogy.kgraphql.domain.Name
-import com.agilogy.kgraphql.domain.OperationType
-import com.agilogy.kgraphql.domain.type.NamedType
-import com.agilogy.kgraphql.domain.type.Type
-import com.agilogy.kgraphql.domain.type.TypeSyntax
-import com.agilogy.kgraphql.domain.value.Value
-import com.agilogy.kgraphql.domain.value.ValueSyntax
-import com.agilogy.kgraphql.domain.value.Variable
+import com.agilogy.kgraphql.common.Directive
+import com.agilogy.kgraphql.common.DirectiveSyntax
+import com.agilogy.kgraphql.common.Name
+import com.agilogy.kgraphql.common.NamedType
+import com.agilogy.kgraphql.common.OperationType
+import com.agilogy.kgraphql.common.Type
+import com.agilogy.kgraphql.common.TypeSyntax
+import com.agilogy.kgraphql.common.Value
+import com.agilogy.kgraphql.common.ValueSyntax
+import com.agilogy.kgraphql.common.Variable
 import kotlin.jvm.JvmName
 
 class ExecutableDocumentSyntax private constructor() : DirectiveSyntax, ValueSyntax, TypeSyntax {

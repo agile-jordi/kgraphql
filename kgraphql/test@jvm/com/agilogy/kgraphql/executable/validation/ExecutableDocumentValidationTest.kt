@@ -3,13 +3,13 @@ package com.agilogy.kgraphql.executable.validation
 import arrow.core.Either
 import arrow.core.getOrElse
 import arrow.core.toNonEmptyListOrThrow
-import com.agilogy.kgraphql.domain.Name
-import com.agilogy.kgraphql.domain.OperationType
+import com.agilogy.kgraphql.common.Name
+import com.agilogy.kgraphql.common.OperationType
+import com.agilogy.kgraphql.executable.parseGraphQlExecutableDocument
 import com.agilogy.kgraphql.executable.validation.Path.Companion.root
-import com.agilogy.kgraphql.parser.parseGraphQlExecutableDocument
-import com.agilogy.kgraphql.parser.parseGraphQlSchemaDocument
 import com.agilogy.kgraphql.schema.ObjectTypeDefinition
 import com.agilogy.kgraphql.schema.SchemaDocument
+import com.agilogy.kgraphql.schema.parseGraphQlSchemaDocument
 import com.agilogy.kpc.ParseResult
 import kotlin.test.Test
 import kotlin.test.assertEquals

@@ -1,7 +1,7 @@
 package com.agilogy.kgraphql.schema.validation
 
 import arrow.core.NonEmptyList
-import com.agilogy.kgraphql.domain.Name
+import com.agilogy.kgraphql.common.Name
 import com.agilogy.kgraphql.schema.DirectiveDefinition
 import com.agilogy.kgraphql.schema.SchemaDefinition
 import com.agilogy.kgraphql.schema.TypeDefinition

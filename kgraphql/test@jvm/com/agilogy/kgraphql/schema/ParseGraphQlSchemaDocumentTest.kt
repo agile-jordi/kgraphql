@@ -2,9 +2,8 @@ package com.agilogy.kgraphql.schema
 
 import arrow.core.Either
 import arrow.core.getOrElse
-import com.agilogy.kgraphql.domain.Name
-import com.agilogy.kgraphql.domain.OperationType
-import com.agilogy.kgraphql.parser.parseGraphQlSchemaDocument
+import com.agilogy.kgraphql.common.Name
+import com.agilogy.kgraphql.common.OperationType
 import com.agilogy.kgraphql.schema.SchemaDocumentSyntax.Companion.graphQl
 import com.agilogy.kpc.ParseResult
 import kotlin.test.Test

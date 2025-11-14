@@ -3,7 +3,6 @@ package com.agilogy.kgraphql.executable
 import arrow.core.Either
 import arrow.core.getOrElse
 import com.agilogy.kgraphql.executable.ExecutableDocumentSyntax.Companion.graphQl
-import com.agilogy.kgraphql.parser.parseGraphQlExecutableDocument
 import com.agilogy.kpc.ParseResult
 import kotlin.test.Test
 import kotlin.test.fail

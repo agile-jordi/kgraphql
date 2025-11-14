@@ -1,13 +1,13 @@
 package com.agilogy.kgraphql.schema
 
 import arrow.core.NonEmptyList
-import com.agilogy.kgraphql.domain.Directive
-import com.agilogy.kgraphql.domain.Directives
-import com.agilogy.kgraphql.domain.Name
-import com.agilogy.kgraphql.domain.OperationType
-import com.agilogy.kgraphql.domain.type.NamedType
-import com.agilogy.kgraphql.domain.type.Type
-import com.agilogy.kgraphql.domain.value.Value
+import com.agilogy.kgraphql.common.Directive
+import com.agilogy.kgraphql.common.Directives
+import com.agilogy.kgraphql.common.Name
+import com.agilogy.kgraphql.common.NamedType
+import com.agilogy.kgraphql.common.OperationType
+import com.agilogy.kgraphql.common.Type
+import com.agilogy.kgraphql.common.Value
 
 // GraphQL Language (Spec October 2021 §2) minimal AST model
 

@@ -6,8 +6,10 @@ import arrow.core.Tuple4
 import arrow.core.Tuple5
 import arrow.core.left
 import arrow.core.right
+import arrow.core.tail
 import com.agilogy.kpc.Parser.Companion.string
 import com.agilogy.kpc.Parser.Companion.success
+import kotlin.enums.enumEntries
 import kotlin.jvm.JvmName
 
 abstract class Parser<out A> {
@@ -98,6 +100,10 @@ abstract class Parser<out A> {
         fun <A> success(a: A): Parser<A> = Parser { a.success(0) }
 
         fun fail(msg: String): Parser<Nothing> = Parser { l -> l.toError(msg, true) }
+
+        val eof: Parser<Unit> = Parser { l ->
+            if (l.offset == l.input.length) Unit.success(0) else l.toError("Expected EOF", false)
+        }
 
         // -- Combinators -----------------------------------------------------
 
@@ -193,4 +199,35 @@ class ParserReference<out A> internal constructor(parserProvider: () -> Parser<A
 
 infix fun <A> Parser<A>.or(other: Parser<A>): Parser<A> = Parser { l ->
     run(l).getOrElse { error -> if (error.isCommitted) error else other.run(l) }
+}
+
+inline fun <reified E : Enum<E>> parseEnum(noinline literal: E.() -> String = { name }): Parser<E> {
+    val entries = enumEntries<E>()
+    return entries.tail().fold(entries.first().parser(literal)) { acc, e ->
+        acc or e.parser(literal)
+    }
+}
+
+fun <E : Enum<E>> E.parser(literal: E.() -> String): Parser<E> {
+    val name = literal()
+    return literalToken(name).map { this@parser }
+}
+
+fun regexToken(s: String): Parser<String> = regexToken(Regex(s))
+
+fun regexToken(r: Regex): Parser<String> = Parser.regex(r).token
+
+fun <A> Parser<A>.butNot(vararg parsers: Parser<*>) = Parser { l ->
+    val res = this.run(l)
+    if (res is ParseResult.Error) res
+    else {
+        val exclusion =
+            parsers.firstNotNullOfOrNull { parser -> parser.run(l) as? ParseResult.Success }
+        if (exclusion != null)
+            l.toError(
+                "Unexpected ${l.input.substring(l.offset, l.offset + exclusion.length)}",
+                false,
+            )
+        else res
+    }
 }

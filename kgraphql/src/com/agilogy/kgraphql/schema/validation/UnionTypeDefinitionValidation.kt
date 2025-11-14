@@ -1,7 +1,7 @@
 package com.agilogy.kgraphql.schema.validation
 
-import com.agilogy.kgraphql.domain.Name
-import com.agilogy.kgraphql.domain.type.NamedType
+import com.agilogy.kgraphql.common.Name
+import com.agilogy.kgraphql.common.NamedType
 import com.agilogy.kgraphql.schema.ObjectTypeDefinition
 import com.agilogy.kgraphql.schema.SchemaDocument
 import com.agilogy.kgraphql.schema.TypeDefinition
