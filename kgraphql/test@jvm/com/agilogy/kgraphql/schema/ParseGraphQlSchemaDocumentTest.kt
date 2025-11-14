@@ -2,6 +2,7 @@ package com.agilogy.kgraphql.schema
 
 import arrow.core.Either
 import arrow.core.getOrElse
+import arrow.core.nonEmptyListOf
 import com.agilogy.kgraphql.common.Name
 import com.agilogy.kgraphql.common.OperationType
 import com.agilogy.kgraphql.schema.SchemaDocumentSyntax.Companion.graphQl
@@ -149,6 +150,10 @@ class ParseGraphQlSchemaDocumentTest {
 
     // 3.4 Types
     // https://spec.graphql.org/October2021/#sec-Types
+
+    // 3.5 Scalars
+    // https://spec.graphql.org/October2021/#sec-Scalars
+
     @Test
     fun example42() = graphQl {
         val doc =
@@ -178,4 +183,78 @@ class ParseGraphQlSchemaDocumentTest {
             res,
         )
     }
+
+    // 3.6 Objects
+    // https://spec.graphql.org/October2021/#sec-Objects
+
+    // https://spec.graphql.org/October2021/#example-ccb01
+    @Test
+    fun example43() = graphQl {
+        val doc = """ type Person { name: String age: Int picture: Url } """
+        val res = parseGraphQlSchemaDocument(doc).getOrFail()
+        assertEquals(
+            schemaDocumentOf(
+                ObjectTypeDefinition(
+                    Name("Person"),
+                    emptyList(),
+                    nonEmptyListOf(
+                        "name".fieldDefinition("String".type),
+                        "age".fieldDefinition("Int".type),
+                        "picture".fieldDefinition("Url".type),
+                    ),
+                )
+            ),
+            res,
+        )
+    }
+
+    // https://spec.graphql.org/October2021/#example-49198
+    @Test
+    fun example48() = graphQl {
+        val doc = """ type Person { name: String age: Int picture: Url relationship: Person } """
+        val res = parseGraphQlSchemaDocument(doc).getOrFail()
+        assertEquals(
+            schemaDocumentOf(
+                ObjectTypeDefinition(
+                    Name("Person"),
+                    emptyList(),
+                    nonEmptyListOf(
+                        "name".fieldDefinition("String".type),
+                        "age".fieldDefinition("Int".type),
+                        "picture".fieldDefinition("Url".type),
+                        "relationship".fieldDefinition("Person".type),
+                    ),
+                )
+            ),
+            res,
+        )
+    }
+
+    // 3.6.1 Field Arguments
+    // https://spec.graphql.org/October2021/#sec-Field-Arguments
+
+    // https://spec.graphql.org/October2021/#example-fb0d5
+    @Test
+    fun example58() = graphQl {
+        val doc = """ type Person { name: String picture(size: Int): Url } """
+        val res = parseGraphQlSchemaDocument(doc).getOrFail()
+        assertEquals(
+            schemaDocumentOf(
+                ObjectTypeDefinition(
+                    Name("Person"),
+                    emptyList(),
+                    nonEmptyListOf(
+                        "name".fieldDefinition("String".type),
+                        "picture".fieldDefinition("Url".type)("size".argument("Int".type)),
+                    ),
+                )
+            ),
+            res,
+        )
+    }
+
+    // 3.6.2 Field Deprecation
+    // https://spec.graphql.org/October2021/#sec-Field-Deprecation
+
+    // TODO from here on
 }

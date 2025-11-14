@@ -16,8 +16,11 @@ import com.agilogy.kpc.regexToken
 import com.agilogy.kpc.times
 import com.agilogy.kpc.token
 import com.agilogy.kpc.trippleQuotedString
+import com.agilogy.kpc.unit
 
 open class CommonGraphQlGrammar : ParserSyntax {
+
+    protected val ws by regexToken("\\s*").unit
 
     protected val repeatable = literalToken("repeatable")
     protected val sName by regexToken("[A-Za-z][A-Za-z0-9]*")

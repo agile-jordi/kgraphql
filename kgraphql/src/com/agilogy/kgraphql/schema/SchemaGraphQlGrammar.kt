@@ -21,7 +21,7 @@ object SchemaGraphQlGrammar : CommonGraphQlGrammar() {
     // 3 Type System
 
     val typeSystemDocument: Parser<SchemaDocument> =
-        ::typeSystemDefinition.ref.oneOrMore * eof map { SchemaDocument(it.toNonEmptyList()) }
+        ws * ::typeSystemDefinition.ref.oneOrMore * eof map { SchemaDocument(it.toNonEmptyList()) }
 
     // TODO: Directives
     private val typeSystemDefinition: Parser<TypeSystemDefinition> by
@@ -101,13 +101,13 @@ object SchemaGraphQlGrammar : CommonGraphQlGrammar() {
     // 3.6 Objects https://spec.graphql.org/October2021/#sec-Objects
 
     val objectTypeDefinition: Parser<ObjectTypeDefinition> by
-        "type" * name * ::implementsInterfaces.ref.opt * directives * ::fieldsDefinition.ref map
+        "type" * name * ::implementsInterfaces.ref.opt * directives.opt * ::fieldsDefinition.ref map
             { (name, interfaces, directives, fields) ->
                 ObjectTypeDefinition(
                     name,
                     interfaces ?: emptyList(),
                     fields.toNonEmptyList(),
-                    directives,
+                    directives ?: emptyList(),
                 )
             }
 
