@@ -7,6 +7,7 @@ import com.agilogy.kgraphql.common.NamedType
 import com.agilogy.kgraphql.common.OperationType
 import com.agilogy.kpc.ParseResult
 import com.agilogy.kpc.Parser
+import com.agilogy.kpc.Parser.Companion.eof
 import com.agilogy.kpc.opt
 import com.agilogy.kpc.or
 import com.agilogy.kpc.ref
@@ -23,7 +24,7 @@ object ExecutableGraphQlGrammar : CommonGraphQlGrammar() {
     // 2.2 https://spec.graphql.org/October2021/#sec-Document
 
     val executableDocument: Parser<ExecutableDocument> by
-        ::executableDefinition.ref.oneOrMore map { ExecutableDocument(it.toNonEmptyList()) }
+        ::executableDefinition.ref.oneOrMore * eof map { ExecutableDocument(it.toNonEmptyList()) }
 
     private val executableDefinition: Parser<ExecutableDefinition> by
         ::operationDefinition.ref or ::fragmentDefinition.ref

@@ -5,6 +5,7 @@ import arrow.core.NonEmptyList
 import com.agilogy.kgraphql.common.CommonGraphQlGrammar
 import com.agilogy.kpc.ParseResult
 import com.agilogy.kpc.Parser
+import com.agilogy.kpc.Parser.Companion.eof
 import com.agilogy.kpc.opt
 import com.agilogy.kpc.or
 import com.agilogy.kpc.parseEnum
@@ -20,7 +21,7 @@ object SchemaGraphQlGrammar : CommonGraphQlGrammar() {
     // 3 Type System
 
     val typeSystemDocument: Parser<SchemaDocument> =
-        ::typeSystemDefinition.ref.oneOrMore map { SchemaDocument(it.toNonEmptyList()) }
+        ::typeSystemDefinition.ref.oneOrMore * eof map { SchemaDocument(it.toNonEmptyList()) }
 
     // TODO: Directives
     private val typeSystemDefinition: Parser<TypeSystemDefinition> by
