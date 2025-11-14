@@ -95,9 +95,10 @@ fun Field.validateField(
                 ?: throw IllegalStateException(
                     "Field $name has unknown inner type ${definition.type.innerType}"
                 )
-        if (type is TypeDefinitionWithFields) {
-            selectionSet?.validate(path, type)
-        } else listOf(TypeDoesNotAdmitSelection(path, type))
+        selectionSet?.let {
+            if (type is TypeDefinitionWithFields) it.validate(path, type)
+            else listOf(TypeDoesNotAdmitSelection(path, type))
+        } ?: emptyList()
     } ?: listOf(FieldDoesNotExist(path, owner))
 }
 

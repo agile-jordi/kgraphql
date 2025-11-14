@@ -69,8 +69,8 @@ object SchemaGraphQlGrammar : CommonGraphQlGrammar() {
         ::scalarTypeDefinition.ref or
             //            or ::scalarTypeDefinition
             ::objectTypeDefinition.ref or
-            //            or ::interfaceTypeDefinition
-            //            or ::unionTypeDefinition
+            ::interfaceTypeDefinition.ref or
+            ::unionTypeDefinition.ref or
             ::enumTypeDefinition.ref
     //            or ::inputObjectTypeDefinition
 
@@ -131,6 +131,31 @@ object SchemaGraphQlGrammar : CommonGraphQlGrammar() {
             { (description, name, type, defaultValue, directives) ->
                 InputValueDefinition(name, type, defaultValue, directives, description)
             }
+
+    // 3.7 Interfaces
+    // https://spec.graphql.org/October2021/#sec-Interfaces
+
+    private val interfaceTypeDefinition: Parser<InterfaceTypeDefinition> by
+        "interface" * name * implementsInterfaces.opt * directives * fieldsDefinition.opt map
+            { (name, implements, directives, fields) ->
+                InterfaceTypeDefinition(
+                    name,
+                    fields ?: emptyList(),
+                    implements ?: emptyList(),
+                    directives,
+                )
+            }
+
+    // 3.8 Unions
+    // https://spec.graphql.org/October2021/#sec-Unions
+
+    private val unionTypeDefinition: Parser<UnionTypeDefinition> by
+        "union" * name * directives * ::unionMemberTypes.ref map
+            { (name, directives, memberTypes) ->
+                UnionTypeDefinition(name, memberTypes.toNonEmptyList(), directives)
+            }
+
+    private val unionMemberTypes by "=" * "|".opt * namedType.oneOrMoreSeparatedBy("|".token)
 
     // 3.9 Enums
 
