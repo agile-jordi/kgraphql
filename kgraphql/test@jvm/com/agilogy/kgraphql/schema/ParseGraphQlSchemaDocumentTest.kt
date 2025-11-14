@@ -3,8 +3,8 @@ package com.agilogy.kgraphql.schema
 import arrow.core.Either
 import arrow.core.getOrElse
 import arrow.core.nonEmptyListOf
-import com.agilogy.kgraphql.common.Name
 import com.agilogy.kgraphql.common.OperationType
+import com.agilogy.kgraphql.common.name
 import com.agilogy.kgraphql.schema.SchemaDocumentSyntax.Companion.graphQl
 import com.agilogy.kpc.ParseResult
 import kotlin.test.Test
@@ -83,12 +83,12 @@ class ParseGraphQlSchemaDocumentTest {
                     )
                 ),
                 EnumTypeDefinition(
-                    Name("Language"),
+                    "Language".name,
                     enumValues =
                         listOf(
-                            EnumValueDefinition(Name("EN"), description = "English"),
-                            EnumValueDefinition(Name("FR"), description = "French"),
-                            EnumValueDefinition(Name("CH"), description = "Chinese"),
+                            EnumValueDefinition("EN".name, description = "English"),
+                            EnumValueDefinition("FR".name, description = "French"),
+                            EnumValueDefinition("CH".name, description = "Chinese"),
                         ),
                     description = "The set of languages supported by `translate`.",
                 ),
@@ -166,14 +166,14 @@ class ParseGraphQlSchemaDocumentTest {
         assertEquals(
             schemaDocumentOf(
                 ScalarTypeDefinition(
-                    Name("UUID"),
+                    "UUID".name,
                     listOf(
                         "specifiedBy"
                             .directive("url" to "https://tools.ietf.org/html/rfc4122".value)
                     ),
                 ),
                 ScalarTypeDefinition(
-                    Name("URL"),
+                    "URL".name,
                     listOf(
                         "specifiedBy"
                             .directive("url" to "https://tools.ietf.org/html/rfc3986".value)
@@ -195,8 +195,7 @@ class ParseGraphQlSchemaDocumentTest {
         assertEquals(
             schemaDocumentOf(
                 ObjectTypeDefinition(
-                    Name("Person"),
-                    emptyList(),
+                    "Person".name,
                     nonEmptyListOf(
                         "name".fieldDefinition("String".type),
                         "age".fieldDefinition("Int".type),
@@ -216,8 +215,7 @@ class ParseGraphQlSchemaDocumentTest {
         assertEquals(
             schemaDocumentOf(
                 ObjectTypeDefinition(
-                    Name("Person"),
-                    emptyList(),
+                    "Person".name,
                     nonEmptyListOf(
                         "name".fieldDefinition("String".type),
                         "age".fieldDefinition("Int".type),
@@ -241,8 +239,7 @@ class ParseGraphQlSchemaDocumentTest {
         assertEquals(
             schemaDocumentOf(
                 ObjectTypeDefinition(
-                    Name("Person"),
-                    emptyList(),
+                    "Person".name,
                     nonEmptyListOf(
                         "name".fieldDefinition("String".type),
                         "picture".fieldDefinition("Url".type)("size".argument("Int".type)),
@@ -263,8 +260,7 @@ class ParseGraphQlSchemaDocumentTest {
         assertEquals(
             schemaDocumentOf(
                 ObjectTypeDefinition(
-                    Name("ExampleType"),
-                    emptyList(),
+                    "ExampleType".name,
                     nonEmptyListOf(
                         "oldField".fieldDefinition("String".type).directives("deprecated".directive)
                     ),
@@ -301,21 +297,21 @@ class ParseGraphQlSchemaDocumentTest {
         val valueField = "value".fieldDefinition("Int".type)
         assertEquals(
             schemaDocumentOf(
-                InterfaceTypeDefinition(Name("NamedEntity"), listOf(nameField)),
-                InterfaceTypeDefinition(Name("ValuedEntity"), listOf(valueField)),
+                InterfaceTypeDefinition("NamedEntity".name, listOf(nameField)),
+                InterfaceTypeDefinition("ValuedEntity".name, listOf(valueField)),
                 ObjectTypeDefinition(
-                    Name("Person"),
-                    listOf("NamedEntity".type),
+                    "Person".name,
                     nonEmptyListOf(nameField, "age".fieldDefinition("Int".type)),
+                    listOf("NamedEntity".type),
                 ),
                 ObjectTypeDefinition(
-                    Name("Business"),
-                    listOf("NamedEntity".type, "ValuedEntity".type),
+                    "Business".name,
                     nonEmptyListOf(
                         nameField,
                         valueField,
                         "employeeCount".fieldDefinition("Int".type),
                     ),
+                    listOf("NamedEntity".type, "ValuedEntity".type),
                 ),
             ),
             res,
@@ -337,9 +333,9 @@ class ParseGraphQlSchemaDocumentTest {
         val idField = "id".fieldDefinition("ID".type.nonNull)
         assertEquals(
             schemaDocumentOf(
-                InterfaceTypeDefinition(Name("Node"), listOf(idField)),
+                InterfaceTypeDefinition("Node".name, listOf(idField)),
                 InterfaceTypeDefinition(
-                    Name("Resource"),
+                    "Resource".name,
                     listOf(idField, "url".fieldDefinition("String".type)),
                     listOf("Node".type),
                 ),
@@ -362,14 +358,14 @@ class ParseGraphQlSchemaDocumentTest {
         val urlField = "url".fieldDefinition("String".type)
         assertEquals(
             schemaDocumentOf(
-                InterfaceTypeDefinition(Name("Node"), listOf(idField)),
+                InterfaceTypeDefinition("Node".name, listOf(idField)),
                 InterfaceTypeDefinition(
-                    Name("Resource"),
+                    "Resource".name,
                     listOf(idField, urlField),
                     listOf("Node".type),
                 ),
                 InterfaceTypeDefinition(
-                    Name("Image"),
+                    "Image".name,
                     listOf(idField, urlField, "thumbnail".fieldDefinition("String".type)),
                     listOf("Resource".type, "Node".type),
                 ),
@@ -386,5 +382,244 @@ class ParseGraphQlSchemaDocumentTest {
     // 3.8 Unions
     // https://spec.graphql.org/October2021/#sec-Unions
 
-    // TODO from here on
+    @Test
+    fun example74() = graphQl {
+        val doc =
+            """
+            union SearchResult = Photo | Person
+            type Person { name: String age: Int }
+            type Photo { height: Int width: Int }
+            type SearchQuery { firstSearchResult: SearchResult }
+            """
+                .trimIndent()
+        val res = parseGraphQlSchemaDocument(doc).getOrFail()
+        assertEquals(
+            schemaDocumentOf(
+                UnionTypeDefinition(
+                    "SearchResult".name,
+                    nonEmptyListOf("Photo".type, "Person".type),
+                ),
+                ObjectTypeDefinition(
+                    "Person".name,
+                    nonEmptyListOf(
+                        "name".fieldDefinition("String".type),
+                        "age".fieldDefinition("Int".type),
+                    ),
+                ),
+                ObjectTypeDefinition(
+                    "Photo".name,
+                    nonEmptyListOf(
+                        "height".fieldDefinition("Int".type),
+                        "width".fieldDefinition("Int".type),
+                    ),
+                ),
+                ObjectTypeDefinition(
+                    "SearchQuery".name,
+                    nonEmptyListOf("firstSearchResult".fieldDefinition("SearchResult".type)),
+                ),
+            ),
+            res,
+        )
+    }
+
+    fun example77() = graphQl {
+        val doc =
+            """
+            union SearchResult =
+              | Photo
+              | Person
+            """
+                .trimIndent()
+        val res = parseGraphQlSchemaDocument(doc).getOrFail()
+        assertEquals(
+            schemaDocumentOf(
+                UnionTypeDefinition(
+                    "SearchResult".name,
+                    nonEmptyListOf("Photo".type, "Person".type),
+                )
+            ),
+            res,
+        )
+    }
+
+    // 3.8.1 Union Extensions
+    // https://spec.graphql.org/October2021/#sec-Union-Extensions
+
+    // TODO
+
+    // 3.9 Enums
+    // https://spec.graphql.org/October2021/#sec-Enums
+
+    @Test
+    fun example78(): Unit = graphQl {
+        val doc = """ enum Direction { NORTH EAST SOUTH WEST } """
+        val res = parseGraphQlSchemaDocument(doc).getOrFail()
+        assertEquals(
+            schemaDocumentOf(
+                EnumTypeDefinition(
+                    "Direction".name,
+                    listOf(
+                        EnumValueDefinition("NORTH".name),
+                        EnumValueDefinition("EAST".name),
+                        EnumValueDefinition("SOUTH".name),
+                        EnumValueDefinition("WEST".name),
+                    ),
+                )
+            ),
+            res,
+        )
+    }
+
+    // 3.9.1 Enum Extensions
+    // https://spec.graphql.org/October2021/#sec-Enum-Extensions
+
+    // TODO
+
+    // 3.10 Input Objects
+    // https://spec.graphql.org/October2021/#sec-Input-Objects
+
+    @Test
+    fun example79() = graphQl {
+        val doc = """ input Point2D { x: Float y: Float } """.trimIndent()
+        val res = parseGraphQlSchemaDocument(doc).getOrFail()
+        assertEquals(
+            schemaDocumentOf(
+                InputObjectTypeDefinition(
+                    "Point2D".name,
+                    listOf("x".argument("Float".type), "y".argument("Float".type)),
+                )
+            ),
+            res,
+        )
+    }
+
+    @Test
+    fun example80() = graphQl {
+        val doc = """ input Example { self: Example value: String } """.trimIndent()
+        val res = parseGraphQlSchemaDocument(doc).getOrFail()
+        assertEquals(
+            schemaDocumentOf(
+                InputObjectTypeDefinition(
+                    "Example".name,
+                    listOf("self".argument("Example".type), "value".argument("String".type)),
+                )
+            ),
+            res,
+        )
+    }
+
+    @Test
+    fun example81() = graphQl {
+        val doc = """ input Example { self: [Example!]! value: String } """.trimIndent()
+        val res = parseGraphQlSchemaDocument(doc).getOrFail()
+        assertEquals(
+            schemaDocumentOf(
+                InputObjectTypeDefinition(
+                    "Example".name,
+                    listOf(
+                        "self".argument("Example".type.nonNull.list.nonNull),
+                        "value".argument("String".type),
+                    ),
+                )
+            ),
+            res,
+        )
+    }
+
+    // 3.10.1 Input Object Extensions
+    // https://spec.graphql.org/October2021/#sec-Input-Object-Extensions
+
+    // TODO
+
+    // 3.11 List
+    // https://spec.graphql.org/October2021/#sec-List
+
+    // 3.12 Non-Null
+    // https://spec.graphql.org/October2021/#sec-Non-Null
+
+    // 3.13 Directives
+    // https://spec.graphql.org/October2021/#sec-Type-System.Directives
+
+    @Test
+    fun example90() = graphQl {
+        val doc =
+            """
+            directive @example on FIELD_DEFINITION | ARGUMENT_DEFINITION
+            type SomeType { field(arg: Int @example): String @example }
+            """
+                .trimIndent()
+        val res = parseGraphQlSchemaDocument(doc).getOrFail()
+        assertEquals(
+            schemaDocumentOf(
+                DirectiveDefinition(
+                    "example".name,
+                    nonEmptyListOf(
+                        TypeSystemDirectiveLocation.FIELD_DEFINITION,
+                        TypeSystemDirectiveLocation.ARGUMENT_DEFINITION,
+                    ),
+                ),
+                ObjectTypeDefinition(
+                    "SomeType".name,
+                    nonEmptyListOf(
+                        "field".fieldDefinition("String".type)(
+                                InputValueDefinition(
+                                    "arg".name,
+                                    "Int".type,
+                                    directives = listOf("example".directive),
+                                )
+                            )
+                            .directives("example".directive)
+                    ),
+                ),
+            ),
+            res,
+        )
+    }
+
+    @Test
+    fun example91Partial() = graphQl {
+        val doc =
+            """
+            directive @delegateField(name: String!) repeatable on OBJECT | INTERFACE
+            type Book @delegateField(name: "pageCount") @delegateField(name: "author") { id: ID! }
+            """
+                .trimIndent()
+        // extend type Book @delegateField(name: "index")
+        val res = parseGraphQlSchemaDocument(doc).getOrFail()
+        assertEquals(
+            schemaDocumentOf(
+                DirectiveDefinition(
+                    "delegateField".name,
+                    nonEmptyListOf(
+                        TypeSystemDirectiveLocation.OBJECT,
+                        TypeSystemDirectiveLocation.INTERFACE,
+                    ),
+                    arguments = listOf("name".argument("String".type.nonNull)),
+                    repeatable = true,
+                ),
+                ObjectTypeDefinition(
+                    "Book".name,
+                    nonEmptyListOf("id".fieldDefinition("ID".type.nonNull)),
+                    directives =
+                        listOf(
+                            "delegateField".directive("name" to "pageCount".value),
+                            "delegateField".directive("name" to "author".value),
+                        ),
+                ),
+            ),
+            res,
+        )
+    }
+
+    //    // TODO from here on
+
+    //    @Test
+    //    fun exampleNn() = graphQl{
+    //        val doc = """
+    //
+    //        """.trimIndent()
+    //        val res = parseGraphQlSchemaDocument(doc).getOrFail()
+    //        assertEquals(schemaDocumentOf(), res)
+    //    }
+    //
 }

@@ -7,4 +7,7 @@ interface TypeSyntax {
 
     val NullableType.nonNull
         get() = NonNullType(this)
+
+    val Type.list: ListType
+        get() = ListType(this)
 }

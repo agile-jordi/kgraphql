@@ -19,19 +19,20 @@ fun parseGraphQlSchemaDocument(document: String): Either<ParseResult.Error, Sche
 object SchemaGraphQlGrammar : CommonGraphQlGrammar() {
 
     // 3 Type System
+    // https://spec.graphql.org/October2021/#sec-Type-System
 
     val typeSystemDocument: Parser<SchemaDocument> =
         ws * ::typeSystemDefinition.ref.oneOrMore * eof map { SchemaDocument(it.toNonEmptyList()) }
 
-    // TODO: Directives
     private val typeSystemDefinition: Parser<TypeSystemDefinition> by
         ::description.ref.opt *
-            (::schemaDefinition.ref or ::typeDefinition.ref) map // or ::directiveDefinition
+            (::schemaDefinition.ref or ::typeDefinition.ref or ::directiveDefinition.ref) map
             { (description, typeDefinition) ->
                 typeDefinition.withDescription(description)
             }
 
     // 3.1 Type System Extensions
+    // https://spec.graphql.org/October2021/#sec-Type-System-Extensions
 
     private val typeSystemDefinitionOrExtension: Parser<TypeSystemDefinitionOrExtension> =
         ::typeSystemDefinition.ref or ::typeSystemExtension.ref
@@ -67,12 +68,11 @@ object SchemaGraphQlGrammar : CommonGraphQlGrammar() {
 
     private val typeDefinition: Parser<TypeDefinition> by
         ::scalarTypeDefinition.ref or
-            //            or ::scalarTypeDefinition
             ::objectTypeDefinition.ref or
             ::interfaceTypeDefinition.ref or
             ::unionTypeDefinition.ref or
-            ::enumTypeDefinition.ref
-    //            or ::inputObjectTypeDefinition
+            ::enumTypeDefinition.ref or
+            ::inputObjectTypeDefinition.ref
 
     // 3.4.3 Type Extensions
 
@@ -105,8 +105,8 @@ object SchemaGraphQlGrammar : CommonGraphQlGrammar() {
             { (name, interfaces, directives, fields) ->
                 ObjectTypeDefinition(
                     name,
-                    interfaces ?: emptyList(),
                     fields.toNonEmptyList(),
+                    interfaces ?: emptyList(),
                     directives ?: emptyList(),
                 )
             }
@@ -119,7 +119,13 @@ object SchemaGraphQlGrammar : CommonGraphQlGrammar() {
     val fieldDefinition: Parser<FieldDefinition> by
         description.opt * name * ::argumentsDefinition.ref.opt * ":" * type * directives map
             { (description, name, arguments, type, directives) ->
-                FieldDefinition(name, type, arguments ?: emptyList(), directives, description)
+                FieldDefinition(
+                    name,
+                    type,
+                    arguments?.toList() ?: emptyList(),
+                    directives,
+                    description,
+                )
             }
 
     // 3.6.1
@@ -174,6 +180,17 @@ object SchemaGraphQlGrammar : CommonGraphQlGrammar() {
                 EnumValueDefinition(values.name, directives, description)
             }
 
+    // 3.10 Input Objects
+    // https://spec.graphql.org/October2021/#sec-Input-Objects
+
+    private val inputObjectTypeDefinition by
+        "input" * name * directives * ::inputFieldsDefinition.ref.opt map
+            { (name, directives, fields) ->
+                InputObjectTypeDefinition(name, fields ?: emptyList(), directives)
+            }
+
+    private val inputFieldsDefinition by "{" * inputValueDefinition.oneOrMore * "}"
+
     // 3.13 Directives
 
     private val directiveDefinition: Parser<DirectiveDefinition> by
@@ -181,15 +198,25 @@ object SchemaGraphQlGrammar : CommonGraphQlGrammar() {
             "directive" *
             "@" *
             name *
-            arguments.opt *
+            argumentsDefinition.opt *
             repeatable.opt *
             "on" *
-            ::directiveLocations.ref map { TODO() }
+            ::directiveLocations.ref map
+            { (description, name, arguments, repeatable, locations) ->
+                DirectiveDefinition(
+                    name,
+                    locations,
+                    arguments?.toList() ?: emptyList(),
+                    repeatable != null,
+                    description,
+                )
+            }
 
-    private val directiveLocations by ::directiveLocation.ref.oneOrMore
+    private val directiveLocations by
+        "|".opt * ::directiveLocation.ref.oneOrMoreSeparatedBy("|".token)
 
-    private val directiveLocation by
-        ::executableDirectiveLocation.ref or ::typeSystemDirectiveLocation.ref
+    private val directiveLocation: Parser<DirectiveLocation> by
+        ::typeSystemDirectiveLocation.ref or ::executableDirectiveLocation.ref
 
     private val executableDirectiveLocation: Parser<ExecutableDirectiveLocation> by parseEnum()
 

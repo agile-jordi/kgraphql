@@ -46,8 +46,8 @@ class SchemaDocumentSyntax private constructor() : DirectiveSyntax, ValueSyntax,
         operator fun invoke(fieldsH: FieldDefinition, vararg fieldsT: FieldDefinition) =
             ObjectTypeDefinition(
                 namedType.name,
-                implements,
                 nonEmptyListOf(fieldsH, *fieldsT),
+                implements,
                 directives,
                 description,
             )

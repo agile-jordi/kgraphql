@@ -1,6 +1,7 @@
 package com.agilogy.kgraphql.schema
 
 import arrow.core.NonEmptyList
+import arrow.core.nonEmptyListOf
 import com.agilogy.kgraphql.common.Directive
 import com.agilogy.kgraphql.common.Directives
 import com.agilogy.kgraphql.common.Name
@@ -183,8 +184,8 @@ sealed interface TypeDefinitionWithFields : TypeDefinition {
 
 data class ObjectTypeDefinition(
     override val name: Name,
-    val implementsInterfaces: List<NamedType> = emptyList(),
     override val fields: NonEmptyList<FieldDefinition>,
+    val implementsInterfaces: List<NamedType> = emptyList(),
     override val directives: List<Directive> = emptyList(),
     override val description: String? = null,
 ) : TypeDefinitionWithFields {
@@ -315,7 +316,7 @@ data class InputObjectTypeExtension(
 // 3.13 Directives
 data class DirectiveDefinition(
     val name: Name,
-    val locations: List<DirectiveLocation>,
+    val locations: NonEmptyList<DirectiveLocation>,
     val arguments: List<InputValueDefinition> = emptyList(),
     val repeatable: Boolean = false,
     override val description: String? = null,
@@ -328,7 +329,7 @@ data class DirectiveDefinition(
         val skip =
             DirectiveDefinition(
                 Name("skip"),
-                listOf(
+                nonEmptyListOf(
                     ExecutableDirectiveLocation.FIELD,
                     ExecutableDirectiveLocation.FRAGMENT_SPREAD,
                     ExecutableDirectiveLocation.INLINE_FRAGMENT,
@@ -337,7 +338,7 @@ data class DirectiveDefinition(
         val include =
             DirectiveDefinition(
                 Name("include"),
-                listOf(
+                nonEmptyListOf(
                     ExecutableDirectiveLocation.FIELD,
                     ExecutableDirectiveLocation.FRAGMENT_SPREAD,
                     ExecutableDirectiveLocation.INLINE_FRAGMENT,
@@ -346,13 +347,16 @@ data class DirectiveDefinition(
         val deprecated =
             DirectiveDefinition(
                 Name("deprecated"),
-                listOf(
+                nonEmptyListOf(
                     TypeSystemDirectiveLocation.FIELD_DEFINITION,
                     TypeSystemDirectiveLocation.ENUM_VALUE,
                 ),
             )
         val specifiedBy =
-            DirectiveDefinition(Name("specifiedBy"), listOf(TypeSystemDirectiveLocation.SCALAR))
+            DirectiveDefinition(
+                Name("specifiedBy"),
+                nonEmptyListOf(TypeSystemDirectiveLocation.SCALAR),
+            )
     }
 }
 
