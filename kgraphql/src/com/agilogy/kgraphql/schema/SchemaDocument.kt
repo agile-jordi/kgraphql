@@ -79,10 +79,6 @@ sealed interface TypeSystemDefinition : TypeSystemDefinitionOrExtension {
 
 // 3.1 Type System Extensions
 
-data class TypeSystemExtensionDocument(
-    val typeSystemDefinitionsOrExtensions: List<TypeSystemDefinitionOrExtension>
-)
-
 sealed interface TypeSystemDefinitionOrExtension
 
 sealed interface TypeSystemExtension : TypeSystemDefinitionOrExtension
