@@ -104,7 +104,7 @@ open class CommonGraphQlGrammar : ParserSyntax {
 
     protected val listType: Parser<ListType> by "[" * ::type.ref * "]" map { ListType(it) }
 
-    protected val nonNullType by (namedType * "!") or (listType * "!")
+    protected val nonNullType by (namedType * "!") or (listType * "!") map { NonNullType(it) }
 
     // 2.12 Directives https://spec.graphql.org/October2021/#sec-Language.Directives
 

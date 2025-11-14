@@ -256,5 +256,135 @@ class ParseGraphQlSchemaDocumentTest {
     // 3.6.2 Field Deprecation
     // https://spec.graphql.org/October2021/#sec-Field-Deprecation
 
+    @Test
+    fun example61() = graphQl {
+        val doc = """type ExampleType { oldField: String @deprecated }"""
+        val res = parseGraphQlSchemaDocument(doc).getOrFail()
+        assertEquals(
+            schemaDocumentOf(
+                ObjectTypeDefinition(
+                    Name("ExampleType"),
+                    emptyList(),
+                    nonEmptyListOf(
+                        "oldField".fieldDefinition("String".type).directives("deprecated".directive)
+                    ),
+                )
+            ),
+            res,
+        )
+    }
+
+    // 3.6.3 Object Extensions
+    // https://spec.graphql.org/October2021/#sec-Object-Extensions
+
+    // TODO
+
+    // 3.7 Interfaces
+    // https://spec.graphql.org/October2021/#sec-Interfaces
+
+    @Test
+    fun example64() = graphQl {
+        val doc =
+            """
+            interface NamedEntity { name: String }
+            interface ValuedEntity { value: Int }
+            type Person implements NamedEntity { name: String age: Int }
+            type Business implements NamedEntity & ValuedEntity {
+              name: String
+              value: Int
+              employeeCount: Int
+            }
+            """
+                .trimIndent()
+        val res = parseGraphQlSchemaDocument(doc).getOrFail()
+        val nameField = "name".fieldDefinition("String".type)
+        val valueField = "value".fieldDefinition("Int".type)
+        assertEquals(
+            schemaDocumentOf(
+                InterfaceTypeDefinition(Name("NamedEntity"), listOf(nameField)),
+                InterfaceTypeDefinition(Name("ValuedEntity"), listOf(valueField)),
+                ObjectTypeDefinition(
+                    Name("Person"),
+                    listOf("NamedEntity".type),
+                    nonEmptyListOf(nameField, "age".fieldDefinition("Int".type)),
+                ),
+                ObjectTypeDefinition(
+                    Name("Business"),
+                    listOf("NamedEntity".type, "ValuedEntity".type),
+                    nonEmptyListOf(
+                        nameField,
+                        valueField,
+                        "employeeCount".fieldDefinition("Int".type),
+                    ),
+                ),
+            ),
+            res,
+        )
+    }
+
+    // Interfaces Implementing Interfaces
+    // https://spec.graphql.org/October2021/#sec-Interfaces.Interfaces-Implementing-Interfaces
+
+    @Test
+    fun example69() = graphQl {
+        val doc =
+            """
+            interface Node { id: ID! }
+            interface Resource implements Node { id: ID! url: String }
+            """
+                .trimIndent()
+        val res = parseGraphQlSchemaDocument(doc).getOrFail()
+        val idField = "id".fieldDefinition("ID".type.nonNull)
+        assertEquals(
+            schemaDocumentOf(
+                InterfaceTypeDefinition(Name("Node"), listOf(idField)),
+                InterfaceTypeDefinition(
+                    Name("Resource"),
+                    listOf(idField, "url".fieldDefinition("String".type)),
+                    listOf("Node".type),
+                ),
+            ),
+            res,
+        )
+    }
+
+    @Test
+    fun example70() = graphQl {
+        val doc =
+            """
+            interface Node { id: ID! }
+            interface Resource implements Node { id: ID! url: String }
+            interface Image implements Resource & Node { id: ID! url: String thumbnail: String }
+            """
+                .trimIndent()
+        val res = parseGraphQlSchemaDocument(doc).getOrFail()
+        val idField = "id".fieldDefinition("ID".type.nonNull)
+        val urlField = "url".fieldDefinition("String".type)
+        assertEquals(
+            schemaDocumentOf(
+                InterfaceTypeDefinition(Name("Node"), listOf(idField)),
+                InterfaceTypeDefinition(
+                    Name("Resource"),
+                    listOf(idField, urlField),
+                    listOf("Node".type),
+                ),
+                InterfaceTypeDefinition(
+                    Name("Image"),
+                    listOf(idField, urlField, "thumbnail".fieldDefinition("String".type)),
+                    listOf("Resource".type, "Node".type),
+                ),
+            ),
+            res,
+        )
+    }
+
+    // 3.7.1 Interface Extensions
+    // https://spec.graphql.org/October2021/#sec-Interface-Extensions
+
+    // TODO
+
+    // 3.8 Unions
+    // https://spec.graphql.org/October2021/#sec-Unions
+
     // TODO from here on
 }

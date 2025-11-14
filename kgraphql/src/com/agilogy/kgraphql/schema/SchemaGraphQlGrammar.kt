@@ -140,7 +140,7 @@ object SchemaGraphQlGrammar : CommonGraphQlGrammar() {
             { (name, implements, directives, fields) ->
                 InterfaceTypeDefinition(
                     name,
-                    fields ?: emptyList(),
+                    fields?.toList() ?: emptyList(),
                     implements ?: emptyList(),
                     directives,
                 )

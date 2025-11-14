@@ -76,6 +76,8 @@ sealed class IList<out A> : List<A> {
 
     fun toList() = this
 
+    override fun toString(): String = joinToString(",", prefix = "[", postfix = "]")
+
     companion object {
         val Nil: IList<Nothing> = IList.Nil
 
