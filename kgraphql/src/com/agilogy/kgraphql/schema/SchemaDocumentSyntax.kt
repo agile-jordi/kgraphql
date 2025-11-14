@@ -56,9 +56,9 @@ class SchemaDocumentSyntax private constructor() : DirectiveSyntax, ValueSyntax,
     fun String.type(description: String?) = TypeBuilder(NamedType(Name(this)), description)
 
     fun schemaDocumentOf(
-        operationsH: TypeSystemDefinitionOrExtension,
-        vararg operationsT: TypeSystemDefinitionOrExtension,
-    ) = SchemaDocument(nonEmptyListOf(operationsH, *operationsT))
+        definitionsH: TypeSystemDefinitionOrExtension,
+        vararg definitionsT: TypeSystemDefinitionOrExtension,
+    ) = SchemaDocument(nonEmptyListOf(definitionsH, *definitionsT))
 
     companion object {
         fun <A> graphQl(block: SchemaDocumentSyntax.() -> A): A = block(SchemaDocumentSyntax())

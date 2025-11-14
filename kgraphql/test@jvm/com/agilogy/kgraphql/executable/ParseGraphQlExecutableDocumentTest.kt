@@ -3,15 +3,23 @@ package com.agilogy.kgraphql.executable
 import arrow.core.Either
 import arrow.core.getOrElse
 import com.agilogy.kgraphql.executable.ExecutableDocumentSyntax.Companion.graphQl
+import com.agilogy.kgraphql.schema.SchemaDocumentSyntax
+import com.agilogy.kgraphql.schema.parseGraphQlSchemaDocument
 import com.agilogy.kpc.ParseResult
 import kotlin.test.Test
 import kotlin.test.fail
 import org.junit.jupiter.api.Assertions
 
+// https://spec.graphql.org/October2021
+
+// 2. Language
+// https://spec.graphql.org/October2021/#sec-Language
+
 class ParseGraphQlExecutableDocumentTest {
 
     @Test
     // 2.3 Operations
+    // https://spec.graphql.org/October2021/#example-ed6a8
     fun example5() {
         val doc = """mutation { likeStory(storyID: 12345) { story { likeCount } } } """.trimIndent()
         val res = parseGraphQlExecutableDocument(doc).getOrFail()
@@ -27,6 +35,7 @@ class ParseGraphQlExecutableDocumentTest {
 
     @Test
     // 2.3 Operations - Query shorthand
+    // https://spec.graphql.org/October2021/#example-63b18
     fun example6() {
         val doc = """ { field } """.trimIndent()
         val res = parseGraphQlExecutableDocument(doc).getOrFail()
@@ -35,6 +44,7 @@ class ParseGraphQlExecutableDocumentTest {
 
     @Test
     // 2.4 Selection Sets
+    // https://spec.graphql.org/October2021/#example-21649
     fun example7() {
         val doc = """ { id firstName lastName } """.trimIndent()
         val res = parseGraphQlExecutableDocument(doc).getOrFail()
@@ -48,6 +58,7 @@ class ParseGraphQlExecutableDocumentTest {
 
     @Test
     // 2.5 Fields
+    // https://spec.graphql.org/October2021/#example-100a3
     fun example8() {
         val doc =
             """ { me { id firstName birthday { month day } friends { name } } } """.trimIndent()
@@ -71,6 +82,7 @@ class ParseGraphQlExecutableDocumentTest {
 
     @Test
     // 2.5 Fields
+    // https://spec.graphql.org/October2021/#example-e1984
     fun example9() {
         val doc = """ { user(id: 4) { name } } """.trimIndent()
         val res = parseGraphQlExecutableDocument(doc).getOrFail()
@@ -82,6 +94,7 @@ class ParseGraphQlExecutableDocumentTest {
 
     @Test
     // 2.6 Arguments
+    // https://spec.graphql.org/October2021/#example-1a865
     fun example10() {
         val doc = """ { user(id: 4) { id name profilePic(size: 100) } } """.trimIndent()
         val res = parseGraphQlExecutableDocument(doc).getOrFail()
@@ -103,6 +116,7 @@ class ParseGraphQlExecutableDocumentTest {
 
     @Test
     // 2.6 Arguments
+    // https://spec.graphql.org/October2021/#example-34b2d
     fun example11() {
         val doc = """ { user(id: 4) { id name profilePic(size: 100, height: 50) } } """.trimIndent()
         val res = parseGraphQlExecutableDocument(doc).getOrFail()
@@ -124,6 +138,7 @@ class ParseGraphQlExecutableDocumentTest {
 
     @Test
     // 2.7 Field Alias
+    // https://spec.graphql.org/October2021/#example-6e98a
     fun example15() {
         val doc =
             """
@@ -150,6 +165,7 @@ class ParseGraphQlExecutableDocumentTest {
 
     @Test
     // 2.7 Field Alias
+    // https://spec.graphql.org/October2021/#example-27d2f
     fun example16() {
         val doc = """{ john: user(id: 4) { id name } }"""
         val res = parseGraphQlExecutableDocument(doc).getOrFail()
@@ -165,6 +181,7 @@ class ParseGraphQlExecutableDocumentTest {
 
     @Test
     // 2.8 Fragments
+    // https://spec.graphql.org/October2021/#example-72b4e
     fun example19() {
         val doc =
             """
@@ -199,6 +216,7 @@ class ParseGraphQlExecutableDocumentTest {
 
     @Test
     // 2.8 Fragments
+    // https://spec.graphql.org/October2021/#example-fb6c3
     fun example20() {
         val doc =
             """
@@ -235,6 +253,7 @@ class ParseGraphQlExecutableDocumentTest {
 
     @Test
     // 2.8.1 Fragments https://spec.graphql.org/October2021/#example-80138
+    // https://spec.graphql.org/October2021/#example-80138
     fun example21() {
         val doc =
             """
@@ -268,6 +287,7 @@ class ParseGraphQlExecutableDocumentTest {
 
     @Test
     // 2.8.2 Inline Fragments https://spec.graphql.org/October2021/#example-10b94
+    // https://spec.graphql.org/October2021/#example-10b94
     fun example23() {
         val doc =
             """
@@ -299,6 +319,7 @@ class ParseGraphQlExecutableDocumentTest {
 
     @Test
     // 2.8.2 Inline Fragments https://spec.graphql.org/October2021/#example-77377
+    // https://spec.graphql.org/October2021/#example-77377
     fun example24() {
         val doc =
             $$"""
@@ -334,6 +355,7 @@ class ParseGraphQlExecutableDocumentTest {
 
     @Test
     // 2.9.4 String Value https://spec.graphql.org/October2021/#example-fe73f
+    // https://spec.graphql.org/October2021/#example-fe73f
     fun example25() {
         val doc1 =
             """
@@ -356,6 +378,7 @@ class ParseGraphQlExecutableDocumentTest {
 
     @Test
     // 2.9.5 Null Value https://spec.graphql.org/October2021/#example-1c7eb
+    // https://spec.graphql.org/October2021/#example-1c7eb
     fun example29() {
         val doc = """{ field(arg: null) field }"""
         val res = parseGraphQlExecutableDocument(doc).getOrFail()
@@ -367,6 +390,7 @@ class ParseGraphQlExecutableDocumentTest {
 
     @Test
     // 2.9.8 Input Object Values https://spec.graphql.org/October2021/#sec-Input-Object-Values
+    // https://spec.graphql.org/October2021/#example-09646
     fun example30() {
         val expected = graphQl {
             executableDocumentOf(
@@ -423,5 +447,30 @@ class ParseGraphQlExecutableDocumentTest {
 
     private fun <A> Either<ParseResult.Error, A>.getOrFail() = getOrElse {
         fail("Failed to parse document:\n${it.show()}")
+    }
+
+    @Test
+    // 2.12 Directives
+    // https://spec.graphql.org/October2021/#example-2a4f9
+    fun example34() {
+        val doc =
+            """
+            type Person @addExternalFields(source: "profiles") @excludeField(name: "photo") { name: String } 
+            """
+                .trimIndent()
+        val res = parseGraphQlSchemaDocument(doc).getOrFail()
+        Assertions.assertEquals(
+            SchemaDocumentSyntax.Companion.graphQl {
+                schemaDocumentOf(
+                    "Person"
+                        .type
+                        .directives(
+                            "addExternalFields".directive("source" to "profiles".value),
+                            "excludeField".directive("name" to "photo".value),
+                        )("name".fieldDefinition("String".type))
+                )
+            },
+            res,
+        )
     }
 }

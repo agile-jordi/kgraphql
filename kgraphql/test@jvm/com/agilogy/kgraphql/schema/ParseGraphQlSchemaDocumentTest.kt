@@ -7,39 +7,19 @@ import com.agilogy.kgraphql.common.OperationType
 import com.agilogy.kgraphql.schema.SchemaDocumentSyntax.Companion.graphQl
 import com.agilogy.kpc.ParseResult
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.fail
-import org.junit.jupiter.api.Assertions
+
+// 3. Type System
+// https://spec.graphql.org/October2021/#sec-Type-System
 
 class ParseGraphQlSchemaDocumentTest {
 
-    @Test
-    // 2.12 Directives https://spec.graphql.org/October2021/#example-2a4f9
-    fun example34() {
-        val doc =
-            """
-            type Person @addExternalFields(source: "profiles") @excludeField(name: "photo") { name: String } 
-            """
-                .trimIndent()
-        val res = parseGraphQlSchemaDocument(doc).getOrFail()
-        Assertions.assertEquals(
-            graphQl {
-                schemaDocumentOf(
-                    "Person"
-                        .type
-                        .directives(
-                            "addExternalFields".directive("source" to "profiles".value),
-                            "excludeField".directive("name" to "photo".value),
-                        )("name".fieldDefinition("String".type))
-                )
-            },
-            res,
-        )
-    }
-
     private val tripleQuote = "\"\"\""
 
-    @Test
     // 3.2 Descriptions
+    // https://spec.graphql.org/October2021/#example-916f4
+    @Test
     fun example36() {
         val doc =
             """
@@ -113,11 +93,15 @@ class ParseGraphQlSchemaDocumentTest {
                 ),
             )
         }
-        Assertions.assertEquals(expected, res)
+        assertEquals(expected, res)
     }
 
-    @Test
+    // 3.3 Schema
+    // https://spec.graphql.org/October2021/#sec-Schema
+
     // 3.3.1 Root Operation Types
+    // https://spec.graphql.org/October2021/#example-e2969
+    @Test
     fun example40() {
         val doc =
             """
@@ -144,10 +128,54 @@ class ParseGraphQlSchemaDocumentTest {
                 ),
             )
         }
-        Assertions.assertEquals(expected, res)
+        assertEquals(expected, res)
+    }
+
+    // 3.3.1 Root Operation Types
+    // https://spec.graphql.org/October2021/#example-9d70f
+    @Test
+    fun example41() = graphQl {
+        val doc = """ type Query { someField: String } """.trimIndent()
+        val res = parseGraphQlSchemaDocument(doc).getOrFail()
+        val queryType = "Query".type(null)("someField".fieldDefinition("String".type))
+        val expected = schemaDocumentOf(queryType)
+        assertEquals(expected, res)
+        assertEquals(queryType.name, res.schemaDefinition.queryType.name)
     }
 
     private fun <A> Either<ParseResult.Error, A>.getOrFail() = getOrElse {
         fail("Failed to parse document:\n${it.show()}")
+    }
+
+    // 3.4 Types
+    // https://spec.graphql.org/October2021/#sec-Types
+    @Test
+    fun example42() = graphQl {
+        val doc =
+            """
+            scalar UUID @specifiedBy(url: "https://tools.ietf.org/html/rfc4122")
+            scalar URL @specifiedBy(url: "https://tools.ietf.org/html/rfc3986")
+            """
+                .trimIndent()
+        val res = parseGraphQlSchemaDocument(doc).getOrFail()
+        assertEquals(
+            schemaDocumentOf(
+                ScalarTypeDefinition(
+                    Name("UUID"),
+                    listOf(
+                        "specifiedBy"
+                            .directive("url" to "https://tools.ietf.org/html/rfc4122".value)
+                    ),
+                ),
+                ScalarTypeDefinition(
+                    Name("URL"),
+                    listOf(
+                        "specifiedBy"
+                            .directive("url" to "https://tools.ietf.org/html/rfc3986".value)
+                    ),
+                ),
+            ),
+            res,
+        )
     }
 }
