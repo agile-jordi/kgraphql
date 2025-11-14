@@ -9,6 +9,8 @@ import com.agilogy.kgraphql.common.NamedType
 import com.agilogy.kgraphql.common.OperationType
 import com.agilogy.kgraphql.common.Type
 import com.agilogy.kgraphql.common.Value
+import com.agilogy.kgraphql.common.name
+import com.agilogy.kgraphql.schema.SchemaDocumentSyntax.Companion.graphQl
 
 // GraphQL Language (Spec October 2021 §2) minimal AST model
 
@@ -326,7 +328,10 @@ data class DirectiveDefinition(
         copy(description = description)
 
     companion object {
-        val skip =
+        private val ifInputValue = graphQl {
+            InputValueDefinition("if".name, "Boolean".type.nonNull)
+        }
+        val skip = graphQl {
             DirectiveDefinition(
                 Name("skip"),
                 nonEmptyListOf(
@@ -334,7 +339,9 @@ data class DirectiveDefinition(
                     ExecutableDirectiveLocation.FRAGMENT_SPREAD,
                     ExecutableDirectiveLocation.INLINE_FRAGMENT,
                 ),
+                listOf(ifInputValue),
             )
+        }
         val include =
             DirectiveDefinition(
                 Name("include"),
@@ -343,20 +350,31 @@ data class DirectiveDefinition(
                     ExecutableDirectiveLocation.FRAGMENT_SPREAD,
                     ExecutableDirectiveLocation.INLINE_FRAGMENT,
                 ),
+                listOf(ifInputValue),
             )
-        val deprecated =
+        val deprecated = graphQl {
             DirectiveDefinition(
                 Name("deprecated"),
                 nonEmptyListOf(
                     TypeSystemDirectiveLocation.FIELD_DEFINITION,
                     TypeSystemDirectiveLocation.ENUM_VALUE,
                 ),
+                listOf(
+                    InputValueDefinition(
+                        "reason".name,
+                        "String".type,
+                        defaultValue = "No longer supported".value,
+                    )
+                ),
             )
-        val specifiedBy =
+        }
+        val specifiedBy = graphQl {
             DirectiveDefinition(
                 Name("specifiedBy"),
                 nonEmptyListOf(TypeSystemDirectiveLocation.SCALAR),
+                listOf(InputValueDefinition("url".name, "String".type.nonNull)),
             )
+        }
     }
 }
 
@@ -382,8 +400,8 @@ enum class TypeSystemDirectiveLocation : DirectiveLocation {
     ARGUMENT_DEFINITION,
     INTERFACE,
     UNION,
-    ENUM,
     ENUM_VALUE,
+    ENUM,
     INPUT_OBJECT,
     INPUT_FIELD_DEFINITION,
 }

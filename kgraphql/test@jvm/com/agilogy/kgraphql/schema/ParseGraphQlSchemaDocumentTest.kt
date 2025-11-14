@@ -611,7 +611,52 @@ class ParseGraphQlSchemaDocumentTest {
         )
     }
 
-    //    // TODO from here on
+    // 3.13.1 @skip
+    // https://spec.graphql.org/October2021/#sec--skip
+
+    @Test
+    fun testSkip() {
+        val doc = """directive @skip(if: Boolean!) on FIELD | FRAGMENT_SPREAD | INLINE_FRAGMENT"""
+        val res = parseGraphQlSchemaDocument(doc).getOrFail()
+        assertEquals(DirectiveDefinition.skip, res.directives.first())
+    }
+
+    // 3.13.2 @include
+    // https://spec.graphql.org/October2021/#sec--include
+
+    @Test
+    fun testInclude() {
+        val doc =
+            """directive @include(if: Boolean!) on FIELD | FRAGMENT_SPREAD | INLINE_FRAGMENT"""
+        val res = parseGraphQlSchemaDocument(doc).getOrFail()
+        assertEquals(DirectiveDefinition.include, res.directives.first())
+    }
+
+    // 3.13.3 @deprecated
+    // https://spec.graphql.org/October2021/#sec--deprecated
+
+    @Test
+    fun testDeprecated() {
+        val doc =
+            """
+            directive @deprecated( reason: String = "No longer supported" ) on FIELD_DEFINITION | ENUM_VALUE
+            """
+                .trimIndent()
+        val res = parseGraphQlSchemaDocument(doc).getOrFail()
+        assertEquals(DirectiveDefinition.deprecated, res.directives.first())
+    }
+
+    // 3.13.4 @specifiedBy
+    // https://spec.graphql.org/October2021/#sec--specifiedBy
+
+    @Test
+    fun testspecifiedBy() {
+        val doc = """directive @specifiedBy(url: String!) on SCALAR"""
+        val res = parseGraphQlSchemaDocument(doc).getOrFail()
+        assertEquals(DirectiveDefinition.specifiedBy, res.directives.first())
+    }
+
+    // TODO from here on
 
     //    @Test
     //    fun exampleNn() = graphQl{
