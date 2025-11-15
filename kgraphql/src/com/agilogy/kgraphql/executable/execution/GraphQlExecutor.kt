@@ -1,9 +1,13 @@
 package com.agilogy.kgraphql.executable.execution
 
 import arrow.core.Either
+import arrow.core.EitherNel
 import arrow.core.getOrElse
+import arrow.core.raise.accumulate
 import arrow.core.raise.either
+import arrow.core.toNonEmptyListOrNull
 import arrow.core.toNonEmptyListOrThrow
+import com.agilogy.arrow.utils.accumulateError
 import com.agilogy.kgraphql.common.ListType
 import com.agilogy.kgraphql.common.ListValue
 import com.agilogy.kgraphql.common.Name
@@ -21,6 +25,8 @@ import com.agilogy.kgraphql.executable.FragmentSpread
 import com.agilogy.kgraphql.executable.InlineFragment
 import com.agilogy.kgraphql.executable.OperationDefinition
 import com.agilogy.kgraphql.executable.SelectionSet
+import com.agilogy.kgraphql.executable.validation.definition
+import com.agilogy.kgraphql.executable.validation.validate
 import com.agilogy.kgraphql.schema.EnumTypeDefinition
 import com.agilogy.kgraphql.schema.InputObjectTypeDefinition
 import com.agilogy.kgraphql.schema.InterfaceTypeDefinition
@@ -39,15 +45,25 @@ object GraphQlExecutor {
         operationName: Name? = null,
         variableValues: Map<Name, Value> = emptyMap(),
         initialValue: ObjectValue,
-    ): Either<GraphQlExecutionError, ObjectValue> = either {
-        context(document) {
-            val operation = getOperation(document, operationName).bind()
-            val coercedVariableValues = coerceVariableValues(operation, variableValues).bind()
-            when (operation.operationType) {
-                OperationType.QUERY ->
-                    executeQuery(operation, coercedVariableValues, initialValue).bind()
-                OperationType.MUTATION -> TODO()
-                OperationType.SUBSCRIPTION -> TODO()
+    ): EitherNel<GraphQlExecutionError, ObjectValue> = either {
+        accumulate {
+            document.validate().toNonEmptyListOrNull()?.let {
+                DocumentValidationErrors(it).accumulateError()
+            }
+            context(document) {
+                val operation by getOperation(document, operationName).bindOrAccumulate()
+                val coercedVariableValues by
+                    coerceVariableValues(operation, variableValues).bindNelOrAccumulate()
+                val res by
+                    when (operation.operationType) {
+                        OperationType.QUERY ->
+                            executeQuery(operation, coercedVariableValues, initialValue)
+                                .bindOrAccumulate()
+
+                        OperationType.MUTATION -> TODO()
+                        OperationType.SUBSCRIPTION -> TODO()
+                    }
+                res
             }
         }
     }
@@ -58,9 +74,13 @@ object GraphQlExecutor {
         operationName: Name?,
     ): Either<OperationNotFoundError, OperationDefinition> = either {
         if (operationName == null) {
-            document.operations.singleOrNull() ?: raise(NotASingleOperationError)
+            document.operations.singleOrNull()
+                // Already validated by validate()?
+                ?: raise(NotASingleOperationError)
         } else {
-            document.operation(operationName) ?: raise(OperationNameNotFoundError(operationName))
+            document.operation(operationName)
+                // // Already validated by validate()?
+                ?: raise(OperationNameNotFoundError(operationName))
         }
     }
 
@@ -69,29 +89,29 @@ object GraphQlExecutor {
     fun coerceVariableValues(
         operation: OperationDefinition,
         variableValues: Map<Name, Value>,
-    ): Either<ResolveVariableError, Map<Name, Value>> = either {
-        operation.variableDefinitions.associate { variableDefinition ->
-            val variableName = variableDefinition.variable.name
-            val variableType = variableDefinition.type
-            val defaultValue = variableDefinition.defaultValue
-            require(variableType.isInput) {
-                "Expected variable $variableName to be of an input type but it is of type $variableType"
-            }
-            val valueFromVariables = variableValues[variableName]
+    ): EitherNel<ResolveVariableError, Map<Name, Value>> = either {
+        accumulate {
+            operation.variableDefinitions
+                .mapOrAccumulate { variableDefinition ->
+                    val variableName = variableDefinition.variable.name
+                    // Already validated by validate()?
+                    require(variableDefinition.type.isInput) {
+                        "Expected variable $variableName to be of an input type but it is of type ${variableDefinition.type}"
+                    }
+                    val valueFromVariables = variableValues[variableName]
 
-            val coercedResult =
-                coerceValue(valueFromVariables, defaultValue, variableType).getOrElse {
-                    raise(ResolveVariableError(variableName, it))
+                    val coercedResult =
+                        coerceValue(
+                                valueFromVariables,
+                                variableDefinition.defaultValue,
+                                variableDefinition.type,
+                            )
+                            .getOrElse { raise(ResolveVariableError(variableName, it)) }
+                    variableDefinition.variable.name to coercedResult
                 }
-            variableDefinition.variable.name to coercedResult
+                .toMap()
         }
     }
-
-    sealed interface CoerceValueError
-
-    data object MissingValueError : CoerceValueError
-
-    data object UnexpectedNullValueError : CoerceValueError
 
     // Part of https://spec.graphql.org/October2021/#sec-Coercing-Variable-Values
     private fun coerceValue(
@@ -116,12 +136,9 @@ object GraphQlExecutor {
         operation: OperationDefinition,
         variableValues: Map<Name, Value>,
         initialValue: ObjectValue,
-    ) = either {
+    ): Either<GraphQlExecutionError, ObjectValue> = either {
         val queryType: ObjectTypeDefinition =
-            (schema.type(schema.schemaDefinition.queryType.name)
-                ?: throw IllegalArgumentException("No query type defined in schema"))
-                as? ObjectTypeDefinition
-                ?: throw IllegalArgumentException("The schema query type is not an object type")
+            schema.schemaDefinition.queryType.definition as ObjectTypeDefinition
         val selectionSet = operation.selectionSet
         executeSelectionSet(selectionSet, queryType, initialValue, variableValues).bind()
     }

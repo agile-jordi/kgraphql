@@ -5,6 +5,7 @@ product:
 dependencies:
   - $libs.arrow.core
   - ../kpc
+  - ../arrow-utils
 
 dependencies@jvm:
   - ../kpc
@@ -12,3 +13,4 @@ dependencies@jvm:
 settings:
   kotlin:
     freeCompilerArgs: [ -Xcontext-parameters ]
+    optIns: [ arrow.core.raise.ExperimentalRaiseAccumulateApi ]

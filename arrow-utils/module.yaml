@@ -1,0 +1,11 @@
+product:
+  type: lib
+  platforms: [ jvm, android, iosArm64, iosSimulatorArm64, iosX64 ]
+
+dependencies:
+  - $libs.arrow.core
+  
+settings:
+  kotlin:
+    freeCompilerArgs: [ -Xcontext-parameters ]
+    optIns: [ arrow.core.raise.ExperimentalRaiseAccumulateApi ]

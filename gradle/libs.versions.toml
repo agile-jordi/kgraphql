@@ -1,5 +1,5 @@
 [versions]
-arrow = "2.1.2"
+arrow = "2.2.0"
 
 [libraries]
 arrow-core = { module = "io.arrow-kt:arrow-core", version.ref = "arrow" }
