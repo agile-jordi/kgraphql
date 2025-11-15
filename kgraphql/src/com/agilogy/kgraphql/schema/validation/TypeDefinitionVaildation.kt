@@ -13,10 +13,10 @@ context(document: SchemaDocument)
 fun TypeDefinition.validate(): List<TypeDefinitionValidationError> =
     when (this) {
         is EnumTypeDefinition -> validate()
-        is InputObjectTypeDefinition -> TODO()
+        is InputObjectTypeDefinition -> validate()
         is InterfaceTypeDefinition -> validate()
         is ObjectTypeDefinition -> validate()
-        is ScalarTypeDefinition -> TODO()
+        is ScalarTypeDefinition -> emptyList()
         is UnionTypeDefinition -> validate()
     }
 

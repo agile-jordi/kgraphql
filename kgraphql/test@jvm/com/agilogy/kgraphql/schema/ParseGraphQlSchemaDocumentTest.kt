@@ -486,7 +486,7 @@ class ParseGraphQlSchemaDocumentTest {
             schemaDocumentOf(
                 InputObjectTypeDefinition(
                     "Point2D".name,
-                    listOf("x".argument("Float".type), "y".argument("Float".type)),
+                    nonEmptyListOf("x".argument("Float".type), "y".argument("Float".type)),
                 )
             ),
             res,
@@ -501,7 +501,7 @@ class ParseGraphQlSchemaDocumentTest {
             schemaDocumentOf(
                 InputObjectTypeDefinition(
                     "Example".name,
-                    listOf("self".argument("Example".type), "value".argument("String".type)),
+                    nonEmptyListOf("self".argument("Example".type), "value".argument("String".type)),
                 )
             ),
             res,
@@ -516,7 +516,7 @@ class ParseGraphQlSchemaDocumentTest {
             schemaDocumentOf(
                 InputObjectTypeDefinition(
                     "Example".name,
-                    listOf(
+                    nonEmptyListOf(
                         "self".argument("Example".type.nonNull.list.nonNull),
                         "value".argument("String".type),
                     ),

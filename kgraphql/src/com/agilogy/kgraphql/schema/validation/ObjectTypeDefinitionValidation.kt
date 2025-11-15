@@ -107,7 +107,7 @@ fun InputValueDefinition.validate(): List<ArgumentValidationError> {
         .flatten()
 }
 
-sealed interface ArgumentValidationError
+sealed interface ArgumentValidationError : InputObjectTypeDefinitionValidationError
 
 data class IllegalArgumentNameError(val name: Name) : ArgumentValidationError
 

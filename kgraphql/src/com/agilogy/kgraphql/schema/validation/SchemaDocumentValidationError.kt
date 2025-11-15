@@ -41,3 +41,8 @@ data class TypeDefinitionValidationErrors(
     val typeDefinition: TypeDefinition,
     val errors: NonEmptyList<TypeDefinitionValidationError>,
 ) : DocumentValidationErrorBase()
+
+data class DirectiveDefinitionValidationErrors(
+    val directiveDefinition: DirectiveDefinition,
+    val errors: NonEmptyList<DirectiveDefinitionValidationError>,
+) : DocumentValidationErrorBase()

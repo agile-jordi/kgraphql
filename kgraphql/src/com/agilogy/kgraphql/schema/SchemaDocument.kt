@@ -160,11 +160,47 @@ data class ScalarTypeDefinition(
     override val description: String? = null,
 ) : PrimitiveTypeDefinition {
     companion object {
+
+        /**
+         * The Int scalar type represents a signed 32-bit numeric non-fractional value.
+         *
+         * See also [GraphQL Int](https://spec.graphql.org/October2021/#sec-Int)
+         */
         val Int = ScalarTypeDefinition(Name("Int"))
+
+        /**
+         * The Float scalar type represents signed double-precision finite values as specified by
+         * [IEEE 754](https://en.wikipedia.org/wiki/IEEE_floating_point).
+         *
+         * See also [GraphQL Float](https://spec.graphql.org/October2021/#sec-Float).
+         */
         val Float = ScalarTypeDefinition(Name("Float"))
+
+        /**
+         * The String scalar type represents textual data, represented as a sequence of Unicode code
+         * points. How the String is encoded internally (for example UTF-8) is left to the service
+         * implementation.
+         *
+         * See also [GraphQL String](https://spec.graphql.org/October2021/#sec-String).
+         */
         val String = ScalarTypeDefinition(Name("String"))
+
+        /**
+         * The Boolean scalar type represents true or false.
+         *
+         * See also [GraphQL Boolean](https://spec.graphql.org/October2021/#sec-Boolean).
+         */
         val Boolean = ScalarTypeDefinition(Name("Boolean"))
+
+        /**
+         * The ID scalar type represents a unique identifier, often used to refetch an object or as
+         * the key for a cache. The ID type is serialized in the same way as a String; however, it
+         * is not intended to be human-readable.
+         *
+         * See also [GraphQL ID](https://spec.graphql.org/October2021/#sec-ID).
+         */
         val ID = ScalarTypeDefinition(Name("ID"))
+
         val builtInScalars = setOf(Int, Float, String, Boolean, ID)
     }
 
@@ -184,6 +220,9 @@ sealed interface TypeDefinitionWithFields : TypeDefinition {
     fun field(name: Name): FieldDefinition? = fields.find { it.name == name }
 }
 
+/**
+ * GraphQL Objects represent a list of named fields, each of which yield a value of a specific type.
+ */
 data class ObjectTypeDefinition(
     override val name: Name,
     override val fields: NonEmptyList<FieldDefinition>,
@@ -293,7 +332,7 @@ data class EnumTypeExtension(
 
 data class InputObjectTypeDefinition(
     override val name: Name,
-    val inputFields: List<InputValueDefinition> = emptyList(),
+    val inputFields: NonEmptyList<InputValueDefinition>,
     override val directives: List<Directive> = emptyList(),
     override val description: String? = null,
 ) : TypeDefinition {

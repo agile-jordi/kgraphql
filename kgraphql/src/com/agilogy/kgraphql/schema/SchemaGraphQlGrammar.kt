@@ -184,9 +184,11 @@ object SchemaGraphQlGrammar : CommonGraphQlGrammar() {
     // https://spec.graphql.org/October2021/#sec-Input-Objects
 
     private val inputObjectTypeDefinition by
-        "input" * name * directives * ::inputFieldsDefinition.ref.opt map
+        // inputFieldsDefinition are optional acording to the spec grammar but then are required by
+        // the validation rules
+        "input" * name * directives * ::inputFieldsDefinition.ref map
             { (name, directives, fields) ->
-                InputObjectTypeDefinition(name, fields ?: emptyList(), directives)
+                InputObjectTypeDefinition(name, fields, directives)
             }
 
     private val inputFieldsDefinition by "{" * inputValueDefinition.oneOrMore * "}"
