@@ -655,16 +655,4 @@ class ParseGraphQlSchemaDocumentTest {
         val res = parseGraphQlSchemaDocument(doc).getOrFail()
         assertEquals(DirectiveDefinition.specifiedBy, res.directives.first())
     }
-
-    // TODO from here on
-
-    //    @Test
-    //    fun exampleNn() = graphQl{
-    //        val doc = """
-    //
-    //        """.trimIndent()
-    //        val res = parseGraphQlSchemaDocument(doc).getOrFail()
-    //        assertEquals(schemaDocumentOf(), res)
-    //    }
-    //
 }
