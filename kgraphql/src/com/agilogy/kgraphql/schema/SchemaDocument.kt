@@ -124,27 +124,15 @@ sealed interface TypeDefinition : TypeSystemDefinition, ResolvedType.Nullable {
     val directives: List<Directive>
 
     val isInput: Boolean
-        get() =
-            when (this) {
-                is ScalarTypeDefinition,
-                is EnumTypeDefinition,
-                is InputObjectTypeDefinition -> true
-                is InterfaceTypeDefinition,
-                is ObjectTypeDefinition,
-                is UnionTypeDefinition -> true
-            }
+        get() = this is InputTypeDefinition
 
     val isOutput: Boolean
-        get() =
-            when (this) {
-                is InputObjectTypeDefinition -> false
-                is EnumTypeDefinition,
-                is InterfaceTypeDefinition,
-                is ObjectTypeDefinition,
-                is ScalarTypeDefinition,
-                is UnionTypeDefinition -> true
-            }
+        get() = this is OutputTypeDefinition
 }
+
+sealed interface InputTypeDefinition : TypeDefinition
+
+sealed interface OutputTypeDefinition : TypeDefinition
 
 // 3.4.3 Type extensions
 
@@ -152,7 +140,7 @@ sealed interface TypeExtension : TypeSystemExtension
 
 // 3.5. Scalars
 
-sealed interface PrimitiveTypeDefinition : TypeDefinition
+sealed interface PrimitiveTypeDefinition : InputTypeDefinition, OutputTypeDefinition
 
 data class ScalarTypeDefinition(
     override val name: Name,
@@ -229,7 +217,7 @@ data class ObjectTypeDefinition(
     val implementsInterfaces: List<NamedType> = emptyList(),
     override val directives: List<Directive> = emptyList(),
     override val description: String? = null,
-) : TypeDefinitionWithFields {
+) : OutputTypeDefinition, TypeDefinitionWithFields {
 
     override fun withDescription(description: String?): ObjectTypeDefinition =
         copy(description = description)
@@ -268,7 +256,7 @@ data class InterfaceTypeDefinition(
     val implementsInterfaces: List<NamedType> = emptyList(),
     override val directives: List<Directive> = emptyList(),
     override val description: String? = null,
-) : TypeDefinitionWithFields {
+) : TypeDefinitionWithFields, OutputTypeDefinition {
     override fun withDescription(description: String?): InterfaceTypeDefinition =
         copy(description = description)
 }
@@ -289,7 +277,7 @@ data class UnionTypeDefinition(
     val memberTypes: NonEmptyList<NamedType>,
     override val directives: List<Directive> = emptyList(),
     override val description: String? = null,
-) : TypeDefinition {
+) : OutputTypeDefinition {
     override fun withDescription(description: String?): UnionTypeDefinition =
         copy(description = description)
 }
@@ -335,7 +323,7 @@ data class InputObjectTypeDefinition(
     val inputFields: NonEmptyList<InputValueDefinition>,
     override val directives: List<Directive> = emptyList(),
     override val description: String? = null,
-) : TypeDefinition {
+) : InputTypeDefinition {
     override fun withDescription(description: String?): InputObjectTypeDefinition =
         copy(description = description)
 }

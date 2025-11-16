@@ -1,13 +1,13 @@
 package com.agilogy.kgraphql.schema
 
 import arrow.core.nonEmptyListOf
+import com.agilogy.kgraphql.common.ConstValue
 import com.agilogy.kgraphql.common.Directive
 import com.agilogy.kgraphql.common.DirectiveSyntax
 import com.agilogy.kgraphql.common.Name
 import com.agilogy.kgraphql.common.NamedType
 import com.agilogy.kgraphql.common.Type
 import com.agilogy.kgraphql.common.TypeSyntax
-import com.agilogy.kgraphql.common.Value
 import com.agilogy.kgraphql.common.ValueSyntax
 
 class SchemaDocumentSyntax private constructor() : DirectiveSyntax, ValueSyntax, TypeSyntax {
@@ -26,7 +26,7 @@ class SchemaDocumentSyntax private constructor() : DirectiveSyntax, ValueSyntax,
         return copy(directives = directives.toList())
     }
 
-    fun String.argument(type: Type, default: Value? = null, description: String? = null) =
+    fun String.argument(type: Type, default: ConstValue? = null, description: String? = null) =
         InputValueDefinition(Name(this), type, default, description = description)
 
     fun NamedType.directives(vararg directives: Directive) =

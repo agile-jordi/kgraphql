@@ -13,6 +13,7 @@ import com.agilogy.kpc.parseEnum
 import com.agilogy.kpc.quotedString
 import com.agilogy.kpc.ref
 import com.agilogy.kpc.regexToken
+import com.agilogy.kpc.success
 import com.agilogy.kpc.times
 import com.agilogy.kpc.token
 import com.agilogy.kpc.trippleQuotedString
@@ -50,6 +51,14 @@ open class CommonGraphQlGrammar : ParserSyntax {
             ::enumValue.ref or
             ::listValue.ref or
             ::objectValue.ref
+
+    protected val constValue: Parser<ConstValue> =
+        value.flatMap { value ->
+            Parser { l ->
+                if (!value.isConstant) l.toError("expected constant value", false)
+                else (value as ConstValue).success(0)
+            }
+        }
 
     // TODO: https://spec.graphql.org/October2021/#sec-Int-Value
     protected val intValue by regexToken("(-?0)|(-?[1-9][0-9]*)") map { IntValue(it.toLong()) }
@@ -94,7 +103,7 @@ open class CommonGraphQlGrammar : ParserSyntax {
                 VariableDefinition(v, type, defaultValue, directives)
             }
 
-    protected val defaultValue by "=" * value
+    protected val defaultValue by "=" * constValue
 
     // 2.11 Type References https://spec.graphql.org/October2021/#sec-Type-References
 
