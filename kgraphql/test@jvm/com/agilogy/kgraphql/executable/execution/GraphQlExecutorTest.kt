@@ -2,6 +2,7 @@ package com.agilogy.kgraphql.executable.execution
 
 import arrow.core.getOrElse
 import arrow.core.nonEmptyListOf
+import com.agilogy.kgraphql.common.ConstObjectValue
 import com.agilogy.kgraphql.common.Name
 import com.agilogy.kgraphql.common.NamedType
 import com.agilogy.kgraphql.common.ObjectValue
@@ -33,7 +34,9 @@ class GraphQlExecutorTest {
         }
         val request =
             ExecutableDocumentSyntax.graphQl { executableDocumentOf(query("hello".field)) }
-        val initialValue = graphQl { ObjectValue(linkedHashMapOf(Name("hello") to "world".value)) }
+        val initialValue = graphQl {
+            ConstObjectValue(linkedHashMapOf(Name("hello") to "world".value))
+        }
         val result =
             context(schema) { GraphQlExecutor.executeRequest(request, initialValue = initialValue) }
         assertEquals(

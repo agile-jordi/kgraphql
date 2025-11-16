@@ -2,6 +2,7 @@ package com.agilogy.kgraphql.executable
 
 import arrow.core.nonEmptyListOf
 import arrow.core.toNonEmptyListOrNull
+import com.agilogy.kgraphql.common.ConstValue
 import com.agilogy.kgraphql.common.Directive
 import com.agilogy.kgraphql.common.DirectiveSyntax
 import com.agilogy.kgraphql.common.Name
@@ -174,7 +175,7 @@ class ExecutableDocumentSyntax private constructor() : DirectiveSyntax, ValueSyn
             )
     }
 
-    fun String.variable(type: Type, defaultValue: Value? = null) =
+    fun String.variable(type: Type, defaultValue: ConstValue? = null) =
         VariableDefinition(Variable(Name(this)), type, defaultValue)
 
     fun executableDocumentOf(head: ExecutableDefinition, vararg tail: ExecutableDefinition) =
