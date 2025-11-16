@@ -1,7 +1,6 @@
 package com.agilogy.kgraphql.executable.validation
 
 import arrow.core.toNonEmptyListOrThrow
-import com.agilogy.kgraphql.common.NamedType
 import com.agilogy.kgraphql.executable.ExecutableDefinition
 import com.agilogy.kgraphql.executable.ExecutableDocument
 import com.agilogy.kgraphql.executable.Field
@@ -13,8 +12,8 @@ import com.agilogy.kgraphql.executable.Selection
 import com.agilogy.kgraphql.executable.SelectionSet
 import com.agilogy.kgraphql.schema.ObjectTypeDefinition
 import com.agilogy.kgraphql.schema.SchemaDocument
-import com.agilogy.kgraphql.schema.TypeDefinition
 import com.agilogy.kgraphql.schema.TypeDefinitionWithFields
+import com.agilogy.kgraphql.schema.definition
 
 context(schema: SchemaDocument)
 fun ExecutableDocument.validate(): List<ExecutableDocumentValidationError> =
@@ -88,7 +87,7 @@ fun Field.validateField(
     owner: TypeDefinitionWithFields,
 ): List<ExecutableDefinitionValidationError> {
     val path = parentPath / name
-    // https://spec.graphql.org/October2021/#sec-Field-Selections
+    // 5.3 https://spec.graphql.org/October2021/#sec-Field-Selections
     return owner.field(name)?.let { definition ->
         val type =
             definition.type.innerType.definition
@@ -99,6 +98,8 @@ fun Field.validateField(
             if (type is TypeDefinitionWithFields) it.validate(path, type)
             else listOf(TypeDoesNotAdmitSelection(path, type))
         } ?: emptyList()
+        // TODO: Validate arguments
+        // v5.4 https://spec.graphql.org/October2021/#sec-Validation.Arguments
     } ?: listOf(FieldDoesNotExist(path, owner))
 }
 
@@ -113,9 +114,5 @@ fun InlineFragment.validateInlineFragment(
     val segment = "...${typeCondition?.name?.value?.let{" on $it"}}"
     return selectionSet.validate(parentPath / segment, actualType)
 }
-
-context(schema: SchemaDocument)
-val NamedType.definition: TypeDefinition?
-    get() = schema.type(name)
 
 fun <A> (() -> A).runIf(predicate: (A) -> Boolean): A? = this().takeIf(predicate)

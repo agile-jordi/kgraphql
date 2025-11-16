@@ -2,12 +2,19 @@ package com.agilogy.kgraphql.executable.execution
 
 import arrow.core.Either
 import arrow.core.EitherNel
+import arrow.core.NonEmptyList
 import arrow.core.getOrElse
 import arrow.core.raise.accumulate
 import arrow.core.raise.either
+import arrow.core.raise.ensure
+import arrow.core.tail
 import arrow.core.toNonEmptyListOrNull
 import arrow.core.toNonEmptyListOrThrow
 import com.agilogy.arrow.utils.accumulateError
+import com.agilogy.arrow.utils.toLinkedMap
+import com.agilogy.kgraphql.common.ConstListValue
+import com.agilogy.kgraphql.common.ConstObjectValue
+import com.agilogy.kgraphql.common.ConstValue
 import com.agilogy.kgraphql.common.ListType
 import com.agilogy.kgraphql.common.ListValue
 import com.agilogy.kgraphql.common.Name
@@ -25,16 +32,18 @@ import com.agilogy.kgraphql.executable.FragmentSpread
 import com.agilogy.kgraphql.executable.InlineFragment
 import com.agilogy.kgraphql.executable.OperationDefinition
 import com.agilogy.kgraphql.executable.SelectionSet
-import com.agilogy.kgraphql.executable.validation.definition
 import com.agilogy.kgraphql.executable.validation.validate
 import com.agilogy.kgraphql.schema.EnumTypeDefinition
 import com.agilogy.kgraphql.schema.InputObjectTypeDefinition
 import com.agilogy.kgraphql.schema.InterfaceTypeDefinition
 import com.agilogy.kgraphql.schema.ObjectTypeDefinition
 import com.agilogy.kgraphql.schema.PrimitiveTypeDefinition
+import com.agilogy.kgraphql.schema.ResolvedType
 import com.agilogy.kgraphql.schema.ScalarTypeDefinition
 import com.agilogy.kgraphql.schema.SchemaDocument
 import com.agilogy.kgraphql.schema.UnionTypeDefinition
+import com.agilogy.kgraphql.schema.definition
+import com.agilogy.kgraphql.schema.resolved
 
 object GraphQlExecutor {
 
@@ -43,9 +52,9 @@ object GraphQlExecutor {
     fun executeRequest(
         document: ExecutableDocument,
         operationName: Name? = null,
-        variableValues: Map<Name, Value> = emptyMap(),
-        initialValue: ObjectValue,
-    ): EitherNel<GraphQlExecutionError, ObjectValue> = either {
+        variableValues: ConstObjectValue = ConstObjectValue(LinkedHashMap()),
+        initialValue: ConstObjectValue,
+    ): EitherNel<GraphQlExecutionError, ConstObjectValue> = either {
         accumulate {
             document.validate().toNonEmptyListOrNull()?.let {
                 DocumentValidationErrors(it).accumulateError()
@@ -59,7 +68,6 @@ object GraphQlExecutor {
                         OperationType.QUERY ->
                             executeQuery(operation, coercedVariableValues, initialValue)
                                 .bindOrAccumulate()
-
                         OperationType.MUTATION -> TODO()
                         OperationType.SUBSCRIPTION -> TODO()
                     }
@@ -68,103 +76,120 @@ object GraphQlExecutor {
         }
     }
 
-    // https://spec.graphql.org/October2021/#GetOperation()
-    fun getOperation(
+    /**
+     * Get the operation to execute given the executable document and operation name.
+     *
+     * To execute a request, the executor must have a parsed Document and a selected operation name
+     * to run if the document defines multiple operations, otherwise the document is expected to
+     * only contain a single operation.
+     *
+     * See [6.1 Executing Requests](https://spec.graphql.org/October2021/#sec-Executing-Requests)
+     */
+    private fun getOperation(
         document: ExecutableDocument,
         operationName: Name?,
-    ): Either<OperationNotFoundError, OperationDefinition> = either {
+    ): Either<GetOperationError, OperationDefinition> = either {
         if (operationName == null) {
-            document.operations.singleOrNull()
-                // Already validated by validate()?
-                ?: raise(NotASingleOperationError)
+            document.operations.singleOrNull() ?: raise(GetOperationError.NotASingleOperation)
         } else {
             document.operation(operationName)
-                // // Already validated by validate()?
-                ?: raise(OperationNameNotFoundError(operationName))
+                ?: raise(GetOperationError.OperationNameNotFound(operationName))
         }
     }
 
-    // 6.1.2 Coercing Variable Values https://spec.graphql.org/October2021/#CoerceVariableValues()
+    /**
+     * Coerce the value of any variables defined by the operation to execute
+     *
+     * See
+     * [6.1.2 Coercing Variable Values](https://spec.graphql.org/October2021/#CoerceVariableValues())
+     */
     context(schema: SchemaDocument)
     fun coerceVariableValues(
         operation: OperationDefinition,
-        variableValues: Map<Name, Value>,
-    ): EitherNel<ResolveVariableError, Map<Name, Value>> = either {
+        variableValues: ConstObjectValue,
+    ): EitherNel<CoerceVariableError, VariableValues> = either {
         accumulate {
-            operation.variableDefinitions
-                .mapOrAccumulate { variableDefinition ->
-                    val variableName = variableDefinition.variable.name
-                    // Already validated by validate()?
-                    require(variableDefinition.type.isInput) {
-                        "Expected variable $variableName to be of an input type but it is of type ${variableDefinition.type}"
-                    }
-                    val valueFromVariables = variableValues[variableName]
+            val res =
+                operation.variableDefinitions
+                    .mapOrAccumulate { variableDefinition ->
+                        val variableName = variableDefinition.variable.name
+                        // Already validated by validate()?
+                        require(variableDefinition.type.isInput) {
+                            "Expected variable $variableName to be of an input type but it is of type ${variableDefinition.type}"
+                        }
 
-                    val coercedResult =
-                        coerceValue(
-                                valueFromVariables,
-                                variableDefinition.defaultValue,
-                                variableDefinition.type,
-                            )
-                            .getOrElse { raise(ResolveVariableError(variableName, it)) }
-                    variableDefinition.variable.name to coercedResult
-                }
-                .toMap()
+                        val providedValue = variableValues[variableName]
+                        variableDefinition.variable.name to
+                            coerceValue(
+                                    providedValue,
+                                    variableDefinition.defaultValue,
+                                    variableDefinition.type,
+                                )
+                                .getOrElse {
+                                    raise(
+                                        CoerceVariableError(variableDefinition, providedValue, it)
+                                    )
+                                }
+                    }
+                    .toLinkedMap()
+            VariableValues(res)
         }
     }
 
-    // Part of https://spec.graphql.org/October2021/#sec-Coercing-Variable-Values
+    /**
+     * Coerce the value of a variable given its provided and default values.
+     *
+     * See
+     * [6.1.2 Coercing Variable Values](https://spec.graphql.org/October2021/#CoerceVariableValues())
+     */
     private fun coerceValue(
-        providedValue: Value?,
-        defaultValue: Value?,
+        providedValue: ConstValue?,
+        defaultValue: ConstValue?,
         type: Type,
-    ): Either<CoerceValueError, Value> = either {
+    ): Either<CoerceValueError, ConstValue> = either {
         val result = providedValue ?: defaultValue ?: NullValue
+        // If the variable is non-nullable, it has no default value and no value was provided, raise
+        // an error
         if (type is NonNullType && providedValue == null && defaultValue == null)
             raise(MissingValueError)
+        // If the variable is non-nullable and null was provided, raise an error
         if (type is NonNullType && result == NullValue) raise(UnexpectedNullValueError)
         if (providedValue == null || result == NullValue) result else type.coerce(providedValue)
     }
 
     // Part of https://spec.graphql.org/October2021/#sec-Coercing-Variable-Values
     // TODO: coerce value according to the input coercion rules of variableType
-    fun Type.coerce(value: Value): Value = value
+    fun Type.coerce(value: ConstValue): ConstValue = value
 
     // 6.2.1 Query https://spec.graphql.org/October2021/#ExecuteQuery()
     context(schema: SchemaDocument, document: ExecutableDocument)
     fun executeQuery(
         operation: OperationDefinition,
-        variableValues: Map<Name, Value>,
-        initialValue: ObjectValue,
-    ): Either<GraphQlExecutionError, ObjectValue> = either {
+        variableValues: VariableValues,
+        initialValue: ConstObjectValue,
+    ): Either<GraphQlExecutionError, ConstObjectValue> = either {
         val queryType: ObjectTypeDefinition =
             schema.schemaDefinition.queryType.definition as ObjectTypeDefinition
-        val selectionSet = operation.selectionSet
-        executeSelectionSet(selectionSet, queryType, initialValue, variableValues).bind()
+        TypedObjectValue(queryType, initialValue)
+            .executeSelectionSet(operation.selectionSet, variableValues)
+            .bind()
     }
 
     // 6.3 Executing Selection Sets https://spec.graphql.org/October2021/#ExecuteSelectionSet()
     context(schema: SchemaDocument, document: ExecutableDocument)
-    fun executeSelectionSet(
+    fun TypedObjectValue.executeSelectionSet(
         selectionSet: SelectionSet,
-        objectType: ObjectTypeDefinition,
-        objectValue: ObjectValue,
-        variableValues: Map<Name, Value>,
-    ): Either<GraphQlExecutionError, ObjectValue> = either {
-        val groupedFieldSet = collectFields(objectType, selectionSet, variableValues)
-        val resultMap = LinkedHashMap<Name, Value>()
+        variableValues: VariableValues,
+    ): Either<GraphQlExecutionError, ConstObjectValue> = either {
+        val groupedFieldSet = collectFields(definition, selectionSet, variableValues)
+        val resultMap = LinkedHashMap<Name, ConstValue>()
         groupedFieldSet.forEach { (responseKey, fields) ->
-            val fieldName = fields.first().name
-            val fieldType =
-                objectType.field(fieldName)
-                    ?: throw IllegalArgumentException(
-                        "Field $fieldName not found in ${objectType.name}"
-                    )
-            val responseValue =
-                executeField(objectType, objectValue, fieldType.type, fields, variableValues).bind()
+            val field = fields.first()
+            val typedField = TypedField(definition.field(field.name)!!, field)
+            val responseValue = executeField(typedField, fields.tail(), variableValues).bind()
             resultMap[responseKey] = responseValue
         }
-        ObjectValue(resultMap)
+        ConstObjectValue(resultMap)
     }
 
     // 6.3.2 Field Collection https://spec.graphql.org/October2021/#CollectFields()
@@ -172,7 +197,7 @@ object GraphQlExecutor {
     fun collectFields(
         objectType: ObjectTypeDefinition,
         selectionSet: SelectionSet,
-        variableValues: Map<Name, Value>,
+        variableValues: VariableValues,
         visitedFragments: MutableSet<Name> = mutableSetOf(),
     ): Map<Name, List<Field>> {
         val res =
@@ -232,7 +257,7 @@ object GraphQlExecutor {
     ): Boolean {
         val fragmentType =
             fragmentTypeCondition?.let {
-                schema.type(it.name)
+                it.definition
                     ?: throw IllegalArgumentException(
                         "Fragment type condition ${fragmentTypeCondition.name} does not exist"
                     )
@@ -253,114 +278,106 @@ object GraphQlExecutor {
 
     // 6.4 Execute Fields https://spec.graphql.org/October2021/#ExecuteField()
     context(schema: SchemaDocument, document: ExecutableDocument)
-    fun executeField(
-        objectType: ObjectTypeDefinition,
-        objectValue: ObjectValue,
-        fieldType: Type,
-        fields: List<Field>,
-        variableValues: Map<Name, Value>,
-    ): Either<GraphQlExecutionError, Value> = either {
-        val field = fields.first()
-        val fieldName = field.name
-        val argumentValues = coerceArgumentValues(objectType, field, variableValues).bind()
-        val resolvedValue = resolveFieldValue(objectType, objectValue, fieldName, argumentValues)
-        completeValue(fieldType, fields, resolvedValue, variableValues).bind()
+    fun TypedObjectValue.executeField(
+        field: TypedField,
+        otherFields: List<Field>,
+        variableValues: VariableValues,
+    ): Either<GraphQlExecutionError, ConstValue> = either {
+        val argumentValues = coerceArgumentValues(field.value, variableValues).bind()
+        val resolvedValue = resolveFieldValue(field.name, argumentValues)
+        resolvedValue
+            .completeValue(
+                field.definition.type.resolved,
+                NonEmptyList(field.value, otherFields),
+                variableValues,
+            )
+            .bind()
     }
 
     // 6.4.1 Coercing Field Arguments https://spec.graphql.org/October2021/#CoerceArgumentValues()
-    fun coerceArgumentValues(
-        objectType: ObjectTypeDefinition,
+    fun TypedObjectValue.coerceArgumentValues(
         field: Field,
-        variableValues: Map<Name, Value>,
-    ): Either<ResolveArgumentError, Map<Name, Value>> = either {
+        variableValues: VariableValues,
+    ): Either<CoerceArgumentError, Map<Name, Value>> = either {
         // TODO raise or throw instead of emptyList()?
-        val argumentDefinitions = objectType.field(field.name)?.arguments ?: emptyList()
+        val argumentDefinitions = definition.field(field.name)?.arguments ?: emptyList()
         argumentDefinitions.associate { argumentDefinition ->
             val argumentName = argumentDefinition.name
-            val value =
-                when (val av = field.arguments[argumentName]) {
-                    is Value -> av
-                    is Variable -> variableValues[av.name]
-                    null -> null
-                }
-            val coercedResult =
-                coerceValue(value, argumentDefinition.defaultValue, argumentDefinition.type)
-                    .getOrElse { raise(ResolveArgumentError(argumentName, it)) }
-            argumentName to coercedResult
+            val providedValue = field.arguments[argumentName]?.coerce(variableValues)
+            argumentName to
+                coerceValue(providedValue, argumentDefinition.defaultValue, argumentDefinition.type)
+                    .getOrElse { raise(CoerceArgumentError(argumentDefinition, providedValue, it)) }
         }
     }
 
+    fun Value.coerce(variableValues: VariableValues): ConstValue =
+        when (this) {
+            is ConstValue -> this
+            is ListValue -> ConstListValue(values.map { it.coerce(variableValues) })
+            is ObjectValue ->
+                ConstObjectValue(
+                    fields.mapValues { (_, v) -> v.coerce(variableValues) } as LinkedHashMap
+                )
+            is Variable -> variableValues[name]!!
+        }
+
     // 6.4.2 Value Resolution https://spec.graphql.org/October2021/#ResolveFieldValue()
-    fun resolveFieldValue(
-        objectType: ObjectTypeDefinition,
-        objectValue: ObjectValue,
+    fun TypedObjectValue.resolveFieldValue(
         fieldName: Name,
         argumentValues: Map<Name, Value>,
-    ): Value {
+    ): ConstValue {
         // TODO: Get the resolver, use arguments
-        val result = objectValue.fields[fieldName]
+        val result = value.fields[fieldName]
         return result ?: NullValue
     }
 
     // 6.4.3 Value Completion https://spec.graphql.org/October2021/#CompleteValue()
     context(schema: SchemaDocument, document: ExecutableDocument)
-    fun completeValue(
-        fieldType: Type,
+    fun ConstValue.completeValue(
+        fieldType: ResolvedType,
         fields: List<Field>,
-        result: Value,
-        variableValues: Map<Name, Value>,
-    ): Either<GraphQlExecutionError, Value> = either {
-        if (fieldType is NonNullType) {
-            val completedResult =
-                completeValue(fieldType.ofType, fields, result, variableValues).bind()
-            if (completedResult == NullValue) raise(UnexpectedNullError(fieldType))
-            completedResult
-        } else if (result == NullValue) {
-            NullValue
-        } else
+        variableValues: VariableValues,
+    ): Either<GraphQlExecutionError, ConstValue> = either {
+        if (fieldType !is ResolvedType.NonNull && this@completeValue == NullValue) NullValue
+        else
             when (fieldType) {
-                is NonNullType -> throw IllegalStateException("Unreachable")
-                is ListType -> {
-                    if (result !is ListValue) raise(UnexpectedSingleValue(result))
-                    ListValue(
-                        result.values.map { value ->
-                            completeValue(fieldType.ofType, fields, value, variableValues).bind()
+                is ResolvedType.NonNull -> {
+                    val completedResult =
+                        completeValue(fieldType.ofType, fields, variableValues).bind()
+                    if (completedResult == NullValue) raise(UnexpectedNullError(fieldType))
+                    completedResult
+                }
+                is ResolvedType.List -> {
+                    ensure(this@completeValue is ConstListValue) {
+                        UnexpectedSingleValue(this@completeValue)
+                    }
+                    ConstListValue(
+                        values.map { value ->
+                            value.completeValue(fieldType.ofType, fields, variableValues).bind()
                         }
                     )
                 }
-                is NamedType ->
-                    when (val t = schema.type(fieldType.name)) {
-                        is PrimitiveTypeDefinition -> coerceResult(fieldType, result)
-                        is ObjectTypeDefinition ->
-                            executeSelectionSet(
-                                    mergeSelectionSet(fields),
-                                    t,
-                                    result as? ObjectValue
-                                        ?: throw IllegalArgumentException(
-                                            "Expected ObjectValue for $t but got $result"
-                                        ),
-                                    variableValues,
-                                )
-                                .bind()
-                        is InterfaceTypeDefinition -> TODO()
-                        is UnionTypeDefinition -> TODO()
-                        is InputObjectTypeDefinition -> TODO()
-                        null -> TODO()
-                    }
+                is PrimitiveTypeDefinition -> coerceResult(fieldType)
+                is ObjectTypeDefinition ->
+                    TypedObjectValue(fieldType, this@completeValue as ConstObjectValue)
+                        .executeSelectionSet(fields.mergeSelectionSet(), variableValues)
+                        .bind()
+                is InterfaceTypeDefinition -> TODO()
+                is UnionTypeDefinition -> TODO()
+                is InputObjectTypeDefinition -> TODO()
             }
     }
 
     // https://spec.graphql.org/October2021/#MergeSelectionSets()
-    fun mergeSelectionSet(fields: List<Field>): SelectionSet =
+    fun List<Field>.mergeSelectionSet(): SelectionSet =
         SelectionSet(
-            fields
-                .asIterable()
+            asIterable()
                 .flatMap { it.selectionSet?.selections ?: emptyList() }
                 .toNonEmptyListOrThrow()
         )
 
     // https://spec.graphql.org/October2021/#CoerceResult()
-    fun coerceResult(fieldType: NamedType, result: Value): Value = result
+    fun ConstValue.coerceResult(fieldType: ResolvedType): ConstValue = this
 }
 
 // https://spec.graphql.org/October2021/#sec-Input-and-Output-Types

@@ -1,6 +1,7 @@
 package com.agilogy.kgraphql.executable
 
 import arrow.core.NonEmptyList
+import com.agilogy.kgraphql.common.ConstValue
 import com.agilogy.kgraphql.common.Directive
 import com.agilogy.kgraphql.common.Name
 import com.agilogy.kgraphql.common.NamedType
@@ -96,6 +97,6 @@ typealias VariableDefinitions = List<VariableDefinition>
 data class VariableDefinition(
     val variable: Variable,
     val type: Type,
-    val defaultValue: Value? = null,
+    val defaultValue: ConstValue? = null,
     val directives: List<Directive> = emptyList(),
 )

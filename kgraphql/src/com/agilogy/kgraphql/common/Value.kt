@@ -6,32 +6,59 @@ sealed interface Value {
     val isConstant: Boolean
         get() =
             when (this) {
-                is BooleanValue,
-                is EnumValue,
-                is FloatValue,
-                is IntValue,
-                is StringValue -> true
-                NullValue -> true
+                is ConstValue -> true
                 is ListValue -> values.all { it.isConstant }
                 is ObjectValue -> fields.values.all { it.isConstant }
                 is Variable -> false
             }
 }
 
-data class IntValue(val value: Long) : Value
+sealed interface ConstValue : Value
 
-data class FloatValue(val value: Double) : Value
+data class IntValue(val value: Long) : ConstValue
 
-data class StringValue(val value: String) : Value
+data class FloatValue(val value: Double) : ConstValue
 
-data class BooleanValue(val value: Boolean) : Value
+data class StringValue(val value: String) : ConstValue
 
-data object NullValue : Value
+data class BooleanValue(val value: Boolean) : ConstValue
 
-data class EnumValue(val name: Name) : Value
+data object NullValue : ConstValue
 
-data class ListValue(val values: List<Value>) : Value
+data class EnumValue(val name: Name) : ConstValue
 
-data class ObjectValue(val fields: LinkedHashMap<Name, Value>) : Value
+sealed interface ListValue : Value {
+    val values: List<Value>
+
+    private class NonConst(override val values: List<Value>) : ListValue
+
+    companion object {
+        operator fun invoke(values: List<Value>): ListValue =
+            if (values.all { it.isConstant }) ConstListValue(values.map { it as ConstValue })
+            else NonConst(values)
+    }
+}
+
+data class ConstListValue(override val values: List<ConstValue>) : ListValue, ConstValue
+
+sealed interface ObjectValue : Value {
+    val fields: LinkedHashMap<Name, Value>
+
+    private class NonConst(override val fields: LinkedHashMap<Name, Value>) : ObjectValue
+
+    companion object {
+        operator fun invoke(fields: LinkedHashMap<Name, Value>) =
+            if (fields.all { it.value.isConstant })
+                ConstObjectValue(
+                    fields.mapValues { (_, value) -> value as ConstValue }
+                        as LinkedHashMap<Name, ConstValue>
+                )
+            else NonConst(fields)
+    }
+}
+
+data class ConstObjectValue(val fields: LinkedHashMap<Name, ConstValue>) : ConstValue {
+    operator fun get(field: Name): ConstValue? = fields[field]
+}
 
 data class Variable(val name: Name) : Value

@@ -2,30 +2,53 @@ package com.agilogy.kgraphql.executable.execution
 
 import arrow.core.NonEmptyList
 import com.agilogy.kgraphql.common.Name
-import com.agilogy.kgraphql.common.Type
 import com.agilogy.kgraphql.common.Value
+import com.agilogy.kgraphql.executable.VariableDefinition
 import com.agilogy.kgraphql.executable.validation.ExecutableDocumentValidationError
+import com.agilogy.kgraphql.schema.InputValueDefinition
+import com.agilogy.kgraphql.schema.ResolvedType
 
 sealed interface GraphQlExecutionError
 
-sealed interface OperationNotFoundError : GraphQlExecutionError
+sealed interface GetOperationError : GraphQlExecutionError {
 
-data class OperationNameNotFoundError(val name: Name) : OperationNotFoundError
+    /** An operation name was provided that does not match any operation defined in the document. */
+    data class OperationNameNotFound(val name: Name) : GetOperationError
 
-data object NotASingleOperationError : OperationNotFoundError
+    /**
+     * No operation name was provided, and the document contains multiple operations.
+     *
+     * To execute a request, the executor must have a selected operation name to run if the document
+     * defines multiple operations, otherwise the document is expected to only contain a single
+     * operation.
+     */
+    data object NotASingleOperation : GetOperationError
+}
 
-data class UnexpectedNullError(val type: Type) : GraphQlExecutionError
+data class UnexpectedNullError(val type: ResolvedType) : GraphQlExecutionError
 
 data class UnexpectedSingleValue(val value: Value) : GraphQlExecutionError
 
-data class ResolveArgumentError(val name: Name, val error: CoerceValueError) : GraphQlExecutionError
+/** Error coercing the value of the variable defined as [argumentDefinition]. */
+data class CoerceArgumentError(
+    val argumentDefinition: InputValueDefinition,
+    val providedValue: Value?,
+    val error: CoerceValueError,
+) : GraphQlExecutionError
 
-data class ResolveVariableError(val name: Name, val error: CoerceValueError) : GraphQlExecutionError
+/** Error coercing the value of the variable defined as [variableDefinition]. */
+data class CoerceVariableError(
+    val variableDefinition: VariableDefinition,
+    val providedValue: Value?,
+    val error: CoerceValueError,
+) : GraphQlExecutionError
 
 sealed interface CoerceValueError
 
+/** A non-nullable argument or variable value is missing and it does not have a default value. */
 data object MissingValueError : CoerceValueError
 
+/** A non-nullable argument or variable provided value is null. */
 data object UnexpectedNullValueError : CoerceValueError
 
 data class DocumentValidationErrors(val errors: NonEmptyList<ExecutableDocumentValidationError>) :

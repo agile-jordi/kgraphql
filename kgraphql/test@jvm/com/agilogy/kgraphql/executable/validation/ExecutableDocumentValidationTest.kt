@@ -110,6 +110,10 @@ class ExecutableDocumentValidationTest {
             assertEquals(listOf(AnonymousNotSingleOperation), doc.validate())
         }
 
+    // 5.2.3 https://spec.graphql.org/October2021/#sec-Subscription-Operation-Definitions
+
+    // TODO
+
     // 5.3 Fields
 
     // 5.3.1 Field Selections
@@ -135,6 +139,41 @@ class ExecutableDocumentValidationTest {
                 doc.validate(),
             )
         }
+
+    @Test
+    fun example114() {
+        fail("TODO")
+    }
+
+    @Test
+    fun counterExample115() {
+        fail("TODO")
+    }
+
+    @Test
+    fun example116() {
+        fail("TODO")
+    }
+
+    @Test
+    fun counterExample117() {
+        fail("TODO")
+    }
+
+    // 5.3.2 Field Selection Merging
+    // https://spec.graphql.org/October2021/#sec-Field-Selection-Merging
+
+    // TODO
+
+    // 5.3.3 Leaf Field Selections
+    // https://spec.graphql.org/October2021/#sec-Leaf-Field-Selections
+
+    // TODO
+
+    // 5.4 Arguments
+    // https://spec.graphql.org/October2021/#sec-Validation.Arguments
+
+    // TODO: From here on
 }
 
 private fun parse(document: String) = parseGraphQlExecutableDocument(document).getOrFail()

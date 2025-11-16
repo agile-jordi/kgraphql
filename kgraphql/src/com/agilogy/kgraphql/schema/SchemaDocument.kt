@@ -2,13 +2,13 @@ package com.agilogy.kgraphql.schema
 
 import arrow.core.NonEmptyList
 import arrow.core.nonEmptyListOf
+import com.agilogy.kgraphql.common.ConstValue
 import com.agilogy.kgraphql.common.Directive
 import com.agilogy.kgraphql.common.Directives
 import com.agilogy.kgraphql.common.Name
 import com.agilogy.kgraphql.common.NamedType
 import com.agilogy.kgraphql.common.OperationType
 import com.agilogy.kgraphql.common.Type
-import com.agilogy.kgraphql.common.Value
 import com.agilogy.kgraphql.common.name
 import com.agilogy.kgraphql.schema.SchemaDocumentSyntax.Companion.graphQl
 
@@ -119,7 +119,7 @@ data class SchemaExtension(
 
 // 3.4. Types
 
-sealed interface TypeDefinition : TypeSystemDefinition {
+sealed interface TypeDefinition : TypeSystemDefinition, ResolvedType.Nullable {
     val name: Name
     val directives: List<Directive>
 
@@ -246,7 +246,7 @@ data class FieldDefinition(
 data class InputValueDefinition(
     val name: Name,
     val type: Type,
-    val defaultValue: Value? = null,
+    val defaultValue: ConstValue? = null,
     val directives: List<Directive> = emptyList(),
     val description: String? = null,
 )
