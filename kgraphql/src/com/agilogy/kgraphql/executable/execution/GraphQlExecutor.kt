@@ -33,17 +33,17 @@ import com.agilogy.kgraphql.executable.InlineFragment
 import com.agilogy.kgraphql.executable.OperationDefinition
 import com.agilogy.kgraphql.executable.SelectionSet
 import com.agilogy.kgraphql.executable.validation.validate
+import com.agilogy.kgraphql.schema.DefinedType
 import com.agilogy.kgraphql.schema.EnumTypeDefinition
 import com.agilogy.kgraphql.schema.InputObjectTypeDefinition
 import com.agilogy.kgraphql.schema.InterfaceTypeDefinition
 import com.agilogy.kgraphql.schema.ObjectTypeDefinition
 import com.agilogy.kgraphql.schema.PrimitiveTypeDefinition
-import com.agilogy.kgraphql.schema.ResolvedType
 import com.agilogy.kgraphql.schema.ScalarTypeDefinition
 import com.agilogy.kgraphql.schema.SchemaDocument
 import com.agilogy.kgraphql.schema.UnionTypeDefinition
+import com.agilogy.kgraphql.schema.defined
 import com.agilogy.kgraphql.schema.definition
-import com.agilogy.kgraphql.schema.resolved
 
 object GraphQlExecutor {
 
@@ -60,7 +60,7 @@ object GraphQlExecutor {
                 DocumentValidationErrors(it).accumulateError()
             }
             context(document) {
-                val operation by getOperation(document, operationName).bindOrAccumulate()
+                val operation by document.getOperation(operationName).bindOrAccumulate()
                 val coercedVariableValues by
                     coerceVariableValues(operation, variableValues).bindNelOrAccumulate()
                 val res by
@@ -85,14 +85,13 @@ object GraphQlExecutor {
      *
      * See [6.1 Executing Requests](https://spec.graphql.org/October2021/#sec-Executing-Requests)
      */
-    private fun getOperation(
-        document: ExecutableDocument,
-        operationName: Name?,
+    private fun ExecutableDocument.getOperation(
+        operationName: Name?
     ): Either<GetOperationError, OperationDefinition> = either {
         if (operationName == null) {
-            document.operations.singleOrNull() ?: raise(GetOperationError.NotASingleOperation)
+            operations.singleOrNull() ?: raise(GetOperationError.NotASingleOperation)
         } else {
-            document.operation(operationName)
+            operation(operationName)
                 ?: raise(GetOperationError.OperationNameNotFound(operationName))
         }
     }
@@ -287,7 +286,7 @@ object GraphQlExecutor {
         val resolvedValue = resolveFieldValue(field.name, argumentValues)
         resolvedValue
             .completeValue(
-                field.definition.type.resolved,
+                field.definition.type.defined,
                 NonEmptyList(field.value, otherFields),
                 variableValues,
             )
@@ -334,20 +333,20 @@ object GraphQlExecutor {
     // 6.4.3 Value Completion https://spec.graphql.org/October2021/#CompleteValue()
     context(schema: SchemaDocument, document: ExecutableDocument)
     fun ConstValue.completeValue(
-        fieldType: ResolvedType,
+        fieldType: DefinedType,
         fields: List<Field>,
         variableValues: VariableValues,
     ): Either<GraphQlExecutionError, ConstValue> = either {
-        if (fieldType !is ResolvedType.NonNull && this@completeValue == NullValue) NullValue
+        if (fieldType !is DefinedType.NonNull && this@completeValue == NullValue) NullValue
         else
             when (fieldType) {
-                is ResolvedType.NonNull -> {
+                is DefinedType.NonNull -> {
                     val completedResult =
                         completeValue(fieldType.ofType, fields, variableValues).bind()
                     if (completedResult == NullValue) raise(UnexpectedNullError(fieldType))
                     completedResult
                 }
-                is ResolvedType.List -> {
+                is DefinedType.List -> {
                     ensure(this@completeValue is ConstListValue) {
                         UnexpectedSingleValue(this@completeValue)
                     }
@@ -377,7 +376,7 @@ object GraphQlExecutor {
         )
 
     // https://spec.graphql.org/October2021/#CoerceResult()
-    fun ConstValue.coerceResult(fieldType: ResolvedType): ConstValue = this
+    fun ConstValue.coerceResult(fieldType: DefinedType): ConstValue = this
 }
 
 // https://spec.graphql.org/October2021/#sec-Input-and-Output-Types

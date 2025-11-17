@@ -119,7 +119,7 @@ data class SchemaExtension(
 
 // 3.4. Types
 
-sealed interface TypeDefinition : TypeSystemDefinition, ResolvedType.Nullable {
+sealed interface TypeDefinition : TypeSystemDefinition, DefinedType.Nullable {
     val name: Name
     val directives: List<Directive>
 

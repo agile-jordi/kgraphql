@@ -5,8 +5,8 @@ import com.agilogy.kgraphql.common.Name
 import com.agilogy.kgraphql.common.Value
 import com.agilogy.kgraphql.executable.VariableDefinition
 import com.agilogy.kgraphql.executable.validation.ExecutableDocumentValidationError
+import com.agilogy.kgraphql.schema.DefinedType
 import com.agilogy.kgraphql.schema.InputValueDefinition
-import com.agilogy.kgraphql.schema.ResolvedType
 
 sealed interface GraphQlExecutionError
 
@@ -25,7 +25,7 @@ sealed interface GetOperationError : GraphQlExecutionError {
     data object NotASingleOperation : GetOperationError
 }
 
-data class UnexpectedNullError(val type: ResolvedType) : GraphQlExecutionError
+data class UnexpectedNullError(val type: DefinedType) : GraphQlExecutionError
 
 data class UnexpectedSingleValue(val value: Value) : GraphQlExecutionError
 

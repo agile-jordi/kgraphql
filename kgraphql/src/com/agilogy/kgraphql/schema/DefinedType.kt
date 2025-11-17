@@ -6,12 +6,12 @@ import com.agilogy.kgraphql.common.NonNullType
 import com.agilogy.kgraphql.common.NullableType
 import com.agilogy.kgraphql.common.Type
 
-sealed interface ResolvedType {
-    sealed interface Nullable : ResolvedType
+sealed interface DefinedType {
+    sealed interface Nullable : DefinedType
 
-    data class List(val ofType: ResolvedType) : Nullable
+    data class List(val ofType: DefinedType) : Nullable
 
-    data class NonNull(val ofType: Nullable) : ResolvedType
+    data class NonNull(val ofType: Nullable) : DefinedType
 }
 
 context(schema: SchemaDocument)
@@ -19,18 +19,18 @@ val NamedType.definition: TypeDefinition?
     get() = schema.type(name)
 
 context(schema: SchemaDocument)
-val NullableType.resolved: ResolvedType.Nullable
+val NullableType.defined: DefinedType.Nullable
     get() =
         when (this) {
-            is ListType -> ResolvedType.List(ofType.resolved)
+            is ListType -> DefinedType.List(ofType.defined)
             is NamedType -> definition!!
         }
 
 context(schema: SchemaDocument)
-val Type.resolved: ResolvedType
+val Type.defined: DefinedType
     get() =
         when (this) {
-            is NonNullType -> ResolvedType.NonNull(ofType.resolved)
+            is NonNullType -> DefinedType.NonNull(ofType.defined)
             is ListType,
-            is NamedType -> resolved
+            is NamedType -> defined
         }
