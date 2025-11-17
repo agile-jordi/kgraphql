@@ -202,7 +202,7 @@ data class ScalarTypeExtension(val name: Name, val directives: List<Directive> =
     TypeExtension
 
 // 3.6 Objects
-sealed interface TypeDefinitionWithFields : TypeDefinition {
+sealed interface OutputTypeDefinitionWithFields : OutputTypeDefinition {
     val fields: List<FieldDefinition>
 
     fun field(name: Name): FieldDefinition? = fields.find { it.name == name }
@@ -217,7 +217,7 @@ data class ObjectTypeDefinition(
     val implementsInterfaces: List<NamedType> = emptyList(),
     override val directives: List<Directive> = emptyList(),
     override val description: String? = null,
-) : OutputTypeDefinition, TypeDefinitionWithFields {
+) : OutputTypeDefinitionWithFields {
 
     override fun withDescription(description: String?): ObjectTypeDefinition =
         copy(description = description)
@@ -256,7 +256,7 @@ data class InterfaceTypeDefinition(
     val implementsInterfaces: List<NamedType> = emptyList(),
     override val directives: List<Directive> = emptyList(),
     override val description: String? = null,
-) : TypeDefinitionWithFields, OutputTypeDefinition {
+) : OutputTypeDefinitionWithFields {
     override fun withDescription(description: String?): InterfaceTypeDefinition =
         copy(description = description)
 }

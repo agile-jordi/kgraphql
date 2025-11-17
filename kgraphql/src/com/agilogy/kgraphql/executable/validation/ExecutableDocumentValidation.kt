@@ -11,8 +11,8 @@ import com.agilogy.kgraphql.executable.OperationDefinition
 import com.agilogy.kgraphql.executable.Selection
 import com.agilogy.kgraphql.executable.SelectionSet
 import com.agilogy.kgraphql.schema.ObjectTypeDefinition
+import com.agilogy.kgraphql.schema.OutputTypeDefinitionWithFields
 import com.agilogy.kgraphql.schema.SchemaDocument
-import com.agilogy.kgraphql.schema.TypeDefinitionWithFields
 import com.agilogy.kgraphql.schema.definition
 
 context(schema: SchemaDocument)
@@ -59,21 +59,21 @@ fun OperationDefinition.validate(): List<ExecutableDocumentValidationError> {
 
 context(schema: SchemaDocument)
 fun FragmentDefinition.validate(): List<ExecutableDocumentValidationError> {
-    val type = typeCondition.definition as TypeDefinitionWithFields
+    val type = typeCondition.definition as OutputTypeDefinitionWithFields
     return selectionSet.validate(Path.root / name, type)
 }
 
 context(schema: SchemaDocument)
 fun SelectionSet.validate(
     path: Path,
-    type: TypeDefinitionWithFields,
+    type: OutputTypeDefinitionWithFields,
 ): List<ExecutableDefinitionValidationError> =
     selections.toList().flatMap { it.validate(path, type) }
 
 context(schema: SchemaDocument)
 fun Selection.validate(
     path: Path,
-    type: TypeDefinitionWithFields,
+    type: OutputTypeDefinitionWithFields,
 ): List<ExecutableDefinitionValidationError> =
     when (this) {
         is Field -> validateField(path, type)
@@ -84,7 +84,7 @@ fun Selection.validate(
 context(schema: SchemaDocument)
 fun Field.validateField(
     parentPath: Path,
-    owner: TypeDefinitionWithFields,
+    owner: OutputTypeDefinitionWithFields,
 ): List<ExecutableDefinitionValidationError> {
     val path = parentPath / name
     // 5.3 https://spec.graphql.org/October2021/#sec-Field-Selections
@@ -95,7 +95,7 @@ fun Field.validateField(
                     "Field $name has unknown inner type ${definition.type.innerType}"
                 )
         selectionSet?.let {
-            if (type is TypeDefinitionWithFields) it.validate(path, type)
+            if (type is OutputTypeDefinitionWithFields) it.validate(path, type)
             else listOf(TypeDoesNotAdmitSelection(path, type))
         } ?: emptyList()
         // TODO: Validate arguments
@@ -108,9 +108,9 @@ fun FragmentSpread.validateFragmentSpread(): List<ExecutableDefinitionValidation
 context(schema: SchemaDocument)
 fun InlineFragment.validateInlineFragment(
     parentPath: Path,
-    type: TypeDefinitionWithFields,
+    type: OutputTypeDefinitionWithFields,
 ): List<ExecutableDefinitionValidationError> {
-    val actualType = typeCondition?.let { it.definition as TypeDefinitionWithFields } ?: type
+    val actualType = typeCondition?.let { it.definition as OutputTypeDefinitionWithFields } ?: type
     val segment = "...${typeCondition?.name?.value?.let{" on $it"}}"
     return selectionSet.validate(parentPath / segment, actualType)
 }
