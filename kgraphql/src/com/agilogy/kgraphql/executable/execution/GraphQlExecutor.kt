@@ -49,18 +49,17 @@ object GraphQlExecutor {
 
     // 6.1 Executing Requests https://spec.graphql.org/October2021/#ExecuteRequest()
     context(schema: SchemaDocument)
-    fun executeRequest(
-        document: ExecutableDocument,
+    fun ExecutableDocument.execute(
         operationName: Name? = null,
         variableValues: ConstObjectValue = ConstObjectValue(LinkedHashMap()),
         initialValue: ConstObjectValue,
     ): EitherNel<GraphQlExecutionError, ConstObjectValue> = either {
         accumulate {
-            document.validate().toNonEmptyListOrNull()?.let {
+            this@execute.validate().toNonEmptyListOrNull()?.let {
                 DocumentValidationErrors(it).accumulateError()
             }
-            context(document) {
-                val operation by document.getOperation(operationName).bindOrAccumulate()
+            context(this@execute) {
+                val operation by this@execute.getOperation(operationName).bindOrAccumulate()
                 val coercedVariableValues by
                     coerceVariableValues(operation, variableValues).bindNelOrAccumulate()
                 val res by
@@ -105,7 +104,7 @@ object GraphQlExecutor {
     context(schema: SchemaDocument)
     fun coerceVariableValues(
         operation: OperationDefinition,
-        variableValues: ConstObjectValue,
+        variableValues: VariableValues,
     ): EitherNel<CoerceVariableError, VariableValues> = either {
         accumulate {
             val res =

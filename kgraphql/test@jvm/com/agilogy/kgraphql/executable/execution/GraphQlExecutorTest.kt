@@ -7,6 +7,7 @@ import com.agilogy.kgraphql.common.Name
 import com.agilogy.kgraphql.common.NamedType
 import com.agilogy.kgraphql.common.ObjectValue
 import com.agilogy.kgraphql.executable.ExecutableDocumentSyntax
+import com.agilogy.kgraphql.executable.execution.GraphQlExecutor.execute
 import com.agilogy.kgraphql.schema.ObjectTypeDefinition
 import com.agilogy.kgraphql.schema.ScalarTypeDefinition
 import com.agilogy.kgraphql.schema.SchemaDocument
@@ -37,8 +38,7 @@ class GraphQlExecutorTest {
         val initialValue = graphQl {
             ConstObjectValue(linkedHashMapOf(Name("hello") to "world".value))
         }
-        val result =
-            context(schema) { GraphQlExecutor.executeRequest(request, initialValue = initialValue) }
+        val result = context(schema) { request.execute(initialValue = initialValue) }
         assertEquals(
             graphQl { ObjectValue(linkedMapOf(Name("hello") to "world".value)) },
             result.getOrElse { fail("Failed to execute query: $it") },
