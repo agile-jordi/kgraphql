@@ -277,9 +277,11 @@ data class UnionTypeDefinition(
     val memberTypes: NonEmptyList<NamedType>,
     override val directives: List<Directive> = emptyList(),
     override val description: String? = null,
-) : OutputTypeDefinition {
+) : OutputTypeDefinitionWithFields {
     override fun withDescription(description: String?): UnionTypeDefinition =
         copy(description = description)
+
+    override val fields: List<FieldDefinition> = emptyList()
 }
 
 // 3.8.1 Union Extensions

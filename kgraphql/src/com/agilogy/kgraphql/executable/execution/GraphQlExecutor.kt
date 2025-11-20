@@ -51,7 +51,7 @@ object GraphQlExecutor {
     context(schema: SchemaDocument)
     fun ExecutableDocument.execute(
         operationName: Name? = null,
-        variableValues: ConstObjectValue = ConstObjectValue(LinkedHashMap()),
+        variableValues: VariableValues = VariableValues(LinkedHashMap()),
         initialValue: ConstObjectValue,
     ): EitherNel<GraphQlExecutionError, ConstObjectValue> = either {
         accumulate {

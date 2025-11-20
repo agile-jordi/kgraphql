@@ -1,6 +1,7 @@
 package com.agilogy.kgraphql.schema.validation
 
 import arrow.core.toNonEmptyListOrNull
+import com.agilogy.kgraphql.common.Path
 import com.agilogy.kgraphql.schema.SchemaDocument
 import com.agilogy.kgraphql.schema.schemaDefinitions
 
@@ -13,19 +14,41 @@ fun SchemaDocument.validate(): List<SchemaDocumentValidationError> =
             allTypes
                 .groupBy { it.name }
                 .filter { it.value.size > 1 }
-                .map { (name, types) -> DuplicateTypeName(name, types) },
+                .map { (name, _) ->
+                    SchemaValidationError(
+                        Path.root / name,
+                        SchemaValidationErrorCause.DUPLICATE_DEFINITION,
+                    )
+                },
             // All directives within a GraphQL schema must have unique names.
             directives
                 .groupBy { it.name }
                 .filter { it.value.size > 1 }
-                .map { (name, directives) -> DuplicateDirectiveName(name, directives) },
+                .map { (name, _) ->
+                    SchemaValidationError(
+                        Path.root / name,
+                        SchemaValidationErrorCause.DUPLICATE_DEFINITION,
+                    )
+                },
             // All types and directives defined within a schema must not have a name which begins
             // with "__"
             directives
                 .filter { it.name.value.startsWith("__") }
-                .map { IllegalDirectiveName(it.name, it) },
+                .map {
+                    SchemaValidationError(
+                        Path.root / it.name,
+                        SchemaValidationErrorCause.ILLEGAL_NAME,
+                    )
+                },
             // continued
-            types.filter { it.name.value.startsWith("__") }.map { IllegalTypeName(it.name, it) },
+            types
+                .filter { it.name.value.startsWith("__") }
+                .map {
+                    SchemaValidationError(
+                        Path.root / it.name,
+                        SchemaValidationErrorCause.ILLEGAL_NAME,
+                    )
+                },
             // ??
             schemaDefinitions.takeIf { it.size > 1 }?.let { listOf(MultipleSchemaDefinitions(it)) },
             // A GraphQL service’s collective type system capabilities are referred to as that

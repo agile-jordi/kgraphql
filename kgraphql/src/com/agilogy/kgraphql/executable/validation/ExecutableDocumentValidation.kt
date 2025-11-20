@@ -1,6 +1,7 @@
 package com.agilogy.kgraphql.executable.validation
 
 import arrow.core.toNonEmptyListOrThrow
+import com.agilogy.kgraphql.common.Path
 import com.agilogy.kgraphql.executable.ExecutableDefinition
 import com.agilogy.kgraphql.executable.ExecutableDocument
 import com.agilogy.kgraphql.executable.Field
@@ -103,6 +104,7 @@ fun Field.validateField(
     } ?: listOf(FieldDoesNotExist(path, owner))
 }
 
+// TODO
 fun FragmentSpread.validateFragmentSpread(): List<ExecutableDefinitionValidationError> = emptyList()
 
 context(schema: SchemaDocument)

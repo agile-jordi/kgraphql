@@ -5,10 +5,12 @@ import arrow.core.getOrElse
 import arrow.core.toNonEmptyListOrThrow
 import com.agilogy.kgraphql.common.Name
 import com.agilogy.kgraphql.common.OperationType
+import com.agilogy.kgraphql.common.Path.Companion.root
 import com.agilogy.kgraphql.executable.parseGraphQlExecutableDocument
-import com.agilogy.kgraphql.executable.validation.Path.Companion.root
+import com.agilogy.kgraphql.schema.InterfaceTypeDefinition
 import com.agilogy.kgraphql.schema.ObjectTypeDefinition
 import com.agilogy.kgraphql.schema.SchemaDocument
+import com.agilogy.kgraphql.schema.UnionTypeDefinition
 import com.agilogy.kgraphql.schema.parseGraphQlSchemaDocument
 import com.agilogy.kpc.ParseResult
 import kotlin.test.Test
@@ -24,6 +26,8 @@ class ExecutableDocumentValidationTest {
             }
 
     val dog: ObjectTypeDefinition = schema.type(Name("Dog"))!!.castOrThrow()
+    val pet: InterfaceTypeDefinition = schema.type(Name("Pet"))!!.castOrThrow()
+    val catOrDog: UnionTypeDefinition = schema.type(Name("CatOrDog"))!!.castOrThrow()
 
     // 5.2 Operations
 
@@ -117,10 +121,10 @@ class ExecutableDocumentValidationTest {
     // 5.3 Fields
 
     // 5.3.1 Field Selections
-    // https://spec.graphql.org/October2021/#sec-Field-Selections
+    // https://spec.graphql.org/September2025/#sec-Field-Selections
 
     @Test
-    fun counterExample113() =
+    fun counterExample121Oct2025() =
         context(schema) {
             val doc =
                 parse(
@@ -130,7 +134,6 @@ class ExecutableDocumentValidationTest {
                     """
                         .trimIndent()
                 )
-            println(doc)
             assertEquals(
                 listOf(
                     FieldDoesNotExist(root / "fieldNotDefined" / "meowVolume", dog),
@@ -141,27 +144,62 @@ class ExecutableDocumentValidationTest {
         }
 
     @Test
-    fun example114() {
-        fail("TODO")
-    }
+    fun example122Oct2025() =
+        context(schema) {
+            assertEquals(
+                emptyList(),
+                parse(""" fragment interfaceFieldSelection on Pet { name } """).validate(),
+            )
+        }
 
     @Test
-    fun counterExample115() {
-        fail("TODO")
-    }
+    fun counterExample123Oct2025() =
+        context(schema) {
+            assertEquals(
+                listOf(
+                    FieldDoesNotExist(
+                        root / "definedOnImplementersButNotInterface" / "nickname",
+                        pet,
+                    )
+                ),
+                parse("""fragment definedOnImplementersButNotInterface on Pet { nickname }""")
+                    .validate(),
+            )
+        }
 
     @Test
-    fun example116() {
-        fail("TODO")
-    }
+    fun counterExample124Oct2025WithoutIntrospection() =
+        context(schema) {
+            assertEquals(
+                emptyList(),
+                parse(
+                        """
+                        fragment inDirectFieldSelectionOnUnion on CatOrDog {
+                          ... on Pet { name }
+                          ... on Dog { barkVolume }
+                        }
+                        """
+                            .trimIndent()
+                    )
+                    .validate(),
+            )
+        }
 
     @Test
-    fun counterExample117() {
-        fail("TODO")
-    }
+    fun counterExample125Oct2025() =
+        context(schema) {
+            assertEquals(
+                listOf(
+                    FieldDoesNotExist(root / "directFieldSelectionOnUnion" / "name", catOrDog),
+                    FieldDoesNotExist(root / "directFieldSelectionOnUnion" / "barkVolume", catOrDog),
+                ),
+                parse(""" fragment directFieldSelectionOnUnion on CatOrDog { name barkVolume } """)
+                    .validate(),
+            )
+        }
 
     // 5.3.2 Field Selection Merging
-    // https://spec.graphql.org/October2021/#sec-Field-Selection-Merging
+    // https://spec.graphql.org/September2025/#sec-Field-Selection-Merging
 
     // TODO
 

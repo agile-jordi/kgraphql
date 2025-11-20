@@ -3,6 +3,7 @@ package com.agilogy.kgraphql.executable.validation
 import arrow.core.NonEmptyList
 import com.agilogy.kgraphql.common.Name
 import com.agilogy.kgraphql.common.OperationType
+import com.agilogy.kgraphql.common.Path
 import com.agilogy.kgraphql.executable.OperationDefinition
 import com.agilogy.kgraphql.schema.OutputTypeDefinitionWithFields
 import com.agilogy.kgraphql.schema.TypeDefinition
