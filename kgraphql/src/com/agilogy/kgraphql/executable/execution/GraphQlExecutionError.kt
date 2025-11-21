@@ -2,6 +2,7 @@ package com.agilogy.kgraphql.executable.execution
 
 import arrow.core.NonEmptyList
 import com.agilogy.kgraphql.common.Name
+import com.agilogy.kgraphql.common.OperationType
 import com.agilogy.kgraphql.common.Value
 import com.agilogy.kgraphql.executable.VariableDefinition
 import com.agilogy.kgraphql.executable.validation.ExecutableDocumentValidationError
@@ -24,6 +25,8 @@ sealed interface GetOperationError : GraphQlExecutionError {
      */
     data object NotASingleOperation : GetOperationError
 }
+
+data class UnsupportedOperation(val operationType: OperationType) : GraphQlExecutionError
 
 data class UnexpectedNullError(val type: DefinedType) : GraphQlExecutionError
 
@@ -53,3 +56,5 @@ data object UnexpectedNullValueError : CoerceValueError
 
 data class DocumentValidationErrors(val errors: NonEmptyList<ExecutableDocumentValidationError>) :
     GraphQlExecutionError
+
+// data class InvalidSchemaError(val error: SchemaDocumentValidationError) : GraphQlExecutionError

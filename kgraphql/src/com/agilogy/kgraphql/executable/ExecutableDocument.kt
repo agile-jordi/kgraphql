@@ -15,19 +15,32 @@ import kotlin.getValue
 // https://spec.graphql.org/October2021/#ExecutableDocument
 
 data class ExecutableDocument(val definitions: NonEmptyList<ExecutableDefinition>) {
-    val operations by lazy { definitions.filterIsInstance<OperationDefinition>() }
-    val fragments by lazy { definitions.filterIsInstance<FragmentDefinition>() }
+    val operations
+        get() = definitions.filterIsInstance<OperationDefinition>()
 
-    fun operation(name: Name) = operations.find { it.name == name }
+    val fragments
+        get() = definitions.filterIsInstance<FragmentDefinition>()
 
-    fun fragment(name: Name) = fragments.find { it.name == name }
+    private val operationsByName by lazy { operations.associateBy { it.name } }
+    private val fragmentsByName by lazy { fragments.associateBy { it.name } }
+
+    fun operation(name: Name) = operationsByName[name]
+
+    fun fragment(name: Name) = fragmentsByName[name]
 }
 
 // https://spec.graphql.org/October2021/#ExecutableDefinition
+sealed interface HasSelectionSet {
+    val selectionSet: SelectionSet?
+}
 
-sealed interface ExecutableDefinition {
+sealed interface HasDirectives {
+    val directives: List<Directive>
+}
+
+sealed interface ExecutableDefinition : HasSelectionSet {
     val nameOrId: Name
-    val selectionSet: SelectionSet
+    override val selectionSet: SelectionSet
 }
 
 // 2.3 Operations
@@ -37,8 +50,8 @@ data class OperationDefinition(
     override val selectionSet: SelectionSet,
     val name: Name? = null,
     val variableDefinitions: List<VariableDefinition> = emptyList(),
-    val directives: List<Directive> = emptyList(),
-) : ExecutableDefinition {
+    override val directives: List<Directive> = emptyList(),
+) : ExecutableDefinition, HasDirectives {
     override val nameOrId: Name = name ?: Name(operationType.defaultOperatonTypeName)
 }
 
@@ -48,16 +61,16 @@ data class SelectionSet(val selections: NonEmptyList<Selection>) {
         get() = selections.filterIsInstance<Field>()
 }
 
-sealed interface Selection
+sealed interface Selection : HasDirectives
 
 // 2.5 Fields
 data class Field(
     val name: Name,
     val arguments: Map<Name, Value> = emptyMap(),
-    val selectionSet: SelectionSet? = null,
+    override val selectionSet: SelectionSet? = null,
     val alias: Alias? = null,
-    val directives: List<Directive> = emptyList(),
-) : Selection
+    override val directives: List<Directive> = emptyList(),
+) : Selection, HasSelectionSet
 
 // 2.6 Arguments
 typealias Arguments = List<Argument>
@@ -69,14 +82,15 @@ typealias Alias = Name
 
 // 2.8 Fragments
 // https://spec.graphql.org/October2021/#sec-Language.Fragments
-data class FragmentSpread(val name: Name, val directives: List<Directive> = emptyList()) : Selection
+data class FragmentSpread(val name: Name, override val directives: List<Directive> = emptyList()) :
+    Selection
 
 data class FragmentDefinition(
     val name: Name,
     val typeCondition: NamedType,
     override val selectionSet: SelectionSet,
-    val directives: List<Directive> = emptyList(),
-) : ExecutableDefinition {
+    override val directives: List<Directive> = emptyList(),
+) : ExecutableDefinition, HasDirectives {
     init {
         require(name != Name("on"))
     }
@@ -86,9 +100,9 @@ data class FragmentDefinition(
 
 data class InlineFragment(
     val typeCondition: NamedType? = null,
-    val selectionSet: SelectionSet,
-    val directives: List<Directive> = emptyList(),
-) : Selection
+    override val selectionSet: SelectionSet,
+    override val directives: List<Directive> = emptyList(),
+) : Selection, HasSelectionSet
 
 // 2.10. Variables
 
@@ -98,5 +112,5 @@ data class VariableDefinition(
     val variable: Variable,
     val type: Type,
     val defaultValue: ConstValue? = null,
-    val directives: List<Directive> = emptyList(),
-)
+    override val directives: List<Directive> = emptyList(),
+) : HasDirectives

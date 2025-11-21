@@ -21,12 +21,12 @@ fun SchemaDefinition.validate(): List<SchemaDefinitionValidationError> =
                 .groupBy { it.operation }
                 .filter { it.value.size > 1 }
                 .map { (operation, definitions) ->
-                    MultipleRootTypes(operation, definitions.map { it.type })
+                    MultipleRootTypes(operation, definitions.map { it.typeName })
                 },
             // The query, mutation, and subscription root types must all be different types if
             // provided.
             rootOperationTypeDefinitions
-                .groupBy { it.type }
+                .groupBy { it.typeName }
                 .filter { it.value.size > 1 }
                 .map { (name, definitions) ->
                     CoincidingTypesInDifferentOperations(name, definitions.map { it.operation })
@@ -36,11 +36,11 @@ fun SchemaDefinition.validate(): List<SchemaDefinitionValidationError> =
             // type. Likewise, the subscription root operation type is optional; if it is provided,
             // it must be an Object type.
             rootOperationTypeDefinitions
-                .filter { document.type(it.type.name) == null }
-                .map { MissingTypeNameInRootOperationTypeDefinition(it) },
+                .filter { document.type(it.typeName.name) == null }
+                .map { RootOperationTypeNotFound(it) },
             // continued
             rootOperationTypeDefinitions
-                .filter { document.type(it.type.name) !is ObjectTypeDefinition? }
+                .filter { document.type(it.typeName.name) !is ObjectTypeDefinition? }
                 .map { RootOperationTypeDefinitionMustBeObject(it) },
         )
         .flatten()
@@ -58,9 +58,8 @@ data class CoincidingTypesInDifferentOperations(
     val operations: List<OperationType>,
 ) : DocumentValidationErrorBase("3.3.1"), SchemaDefinitionValidationError
 
-data class MissingTypeNameInRootOperationTypeDefinition(
-    val definition: RootOperationTypeDefinition
-) : DocumentValidationErrorBase("3.3.1"), SchemaDefinitionValidationError
+data class RootOperationTypeNotFound(val definition: RootOperationTypeDefinition) :
+    DocumentValidationErrorBase("3.3.1"), SchemaDefinitionValidationError
 
 data class RootOperationTypeDefinitionMustBeObject(val definition: RootOperationTypeDefinition) :
     DocumentValidationErrorBase("3.3.1"), SchemaDefinitionValidationError

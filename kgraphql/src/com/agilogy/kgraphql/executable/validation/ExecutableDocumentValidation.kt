@@ -53,7 +53,7 @@ fun ExecutableDefinition.validate(): List<ExecutableDocumentValidationError> =
 
 context(schema: SchemaDocument)
 fun OperationDefinition.validate(): List<ExecutableDocumentValidationError> {
-    val type = schema.schemaDefinition.operationTypeName(operationType)
+    val type = schema.schemaDefinition.rootOperationTypeDefinition(operationType)?.typeName
     return if (type == null) listOf(UnsupportedOperation(operationType))
     else selectionSet.validate(Path.root / nameOrId, type.definition as ObjectTypeDefinition)
 }

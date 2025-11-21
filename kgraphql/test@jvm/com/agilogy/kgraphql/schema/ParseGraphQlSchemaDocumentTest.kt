@@ -141,7 +141,7 @@ class ParseGraphQlSchemaDocumentTest {
         val queryType = "Query".type(null)("someField".fieldDefinition("String".type))
         val expected = schemaDocumentOf(queryType)
         assertEquals(expected, res)
-        assertEquals(queryType.name, res.schemaDefinition.queryType.name)
+        assertEquals(queryType.name, res.schemaDefinition.query?.typeName?.name)
     }
 
     private fun <A> Either<ParseResult.Error, A>.getOrFail() = getOrElse {

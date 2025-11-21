@@ -4,7 +4,12 @@ import arrow.core.NonEmptyList
 
 sealed class IList<out A> : List<A> {
 
-    class Cons<out A>(val head: A, val tail: IList<A>, override val size: Int) : IList<A>()
+    class Cons<out A>(val head: A, val tail: IList<A>, override val size: Int) : IList<A>() {
+        companion object {
+            operator fun <A> invoke(head: A, tail: IList<A>): Cons<A> =
+                Cons(head, tail, 1 + tail.size)
+        }
+    }
 
     object Nil : IList<Nothing>() {
         override val size: Int = 0
@@ -87,9 +92,10 @@ sealed class IList<out A> : List<A> {
 
 fun <A> Iterable<A>.toIList() = reversed().fold(IList.Nil as IList<A>) { acc, a -> a + acc }
 
-operator fun <A> A.plus(l: IList<A>): IList<A> = IList(this, l)
+operator fun <A> A.plus(l: IList<A>): IList.Cons<A> = IList.Cons(this, l)
 
-fun <A> iListOf(vararg a: A): IList<A> = a.foldRight(IList.Nil as IList<A>) { a, acc -> a + acc }
+fun <A> iListOf(head: A, vararg tail: A): IList.Cons<A> =
+    IList.Cons(head, tail.asIterable().toIList())
 
 class IListIterator<out A>(private var list: IList<A>) : Iterator<A> {
     override fun next(): A =

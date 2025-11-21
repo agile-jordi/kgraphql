@@ -167,7 +167,7 @@ object GraphQlExecutor {
         initialValue: ConstObjectValue,
     ): Either<GraphQlExecutionError, ConstObjectValue> = either {
         val queryType: ObjectTypeDefinition =
-            schema.schemaDefinition.queryType.definition as ObjectTypeDefinition
+            schema.schemaDefinition.query?.typeName?.definition as ObjectTypeDefinition
         TypedObjectValue(queryType, initialValue)
             .executeSelectionSet(operation.selectionSet, variableValues)
             .bind()

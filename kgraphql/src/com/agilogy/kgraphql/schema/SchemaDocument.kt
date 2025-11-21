@@ -46,6 +46,8 @@ data class SchemaDocument(val definitions: NonEmptyList<TypeSystemDefinitionOrEx
     }
 
     fun type(name: Name): TypeDefinition? = allTypes.find { it.name == name }
+
+    fun directive(name: Name): DirectiveDefinition? = directives.find { it.name == name }
 }
 
 internal val SchemaDocument.schemaDefinitions: List<SchemaDefinition>
@@ -95,20 +97,19 @@ data class SchemaDefinition(
     val directives: Directives = emptyList(),
     override val description: String? = null,
 ) : TypeSystemDefinition {
-    val queryType: NamedType =
-        operationTypeName(OperationType.QUERY)
-            ?: throw IllegalArgumentException("Missing query root operation definition")
-    val mutationType: NamedType? = operationTypeName(OperationType.MUTATION)
-    val subscriptionType: NamedType? = operationTypeName(OperationType.SUBSCRIPTION)
 
-    fun operationTypeName(operation: OperationType) =
-        rootOperationTypeDefinitions.find { it.operation == operation }?.type
+    fun rootOperationTypeDefinition(operationType: OperationType): RootOperationTypeDefinition? =
+        rootOperationTypeDefinitions.find { it.operation == operationType }
+
+    val query = rootOperationTypeDefinition(OperationType.QUERY)
+    val mutation = rootOperationTypeDefinition(OperationType.MUTATION)
+    val subscription = rootOperationTypeDefinition(OperationType.SUBSCRIPTION)
 
     override fun withDescription(description: String?): SchemaDefinition =
         copy(description = description)
 }
 
-data class RootOperationTypeDefinition(val operation: OperationType, val type: NamedType)
+data class RootOperationTypeDefinition(val operation: OperationType, val typeName: NamedType)
 
 // 3.3.2 Schema extension
 
