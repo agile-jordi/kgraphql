@@ -33,7 +33,7 @@ class ExecutableDocumentSyntax private constructor() : DirectiveSyntax, ValueSyn
         ): OperationDefinition =
             OperationDefinition(
                 operationType,
-                SelectionSet(nonEmptyListOf(selectionH, *selectionT)),
+                nonEmptyListOf(selectionH, *selectionT),
                 name,
                 variableDefinitions,
                 directives,
@@ -105,10 +105,7 @@ class ExecutableDocumentSyntax private constructor() : DirectiveSyntax, ValueSyn
 
     operator fun Field.invoke(vararg selectionSet: Selection): Field {
         require(this.selectionSet == null) { "Field already has a selection set" }
-        return copy(
-            selectionSet =
-                selectionSet.asIterable().toNonEmptyListOrNull()?.let { SelectionSet(it) }
-        )
+        return copy(selectionSet = selectionSet.asIterable().toNonEmptyListOrNull())
     }
 
     fun Field.withAlias(alias: String): Field {
@@ -145,7 +142,7 @@ class ExecutableDocumentSyntax private constructor() : DirectiveSyntax, ValueSyn
             FragmentDefinition(
                 name,
                 typeCondition,
-                SelectionSet(nonEmptyListOf(selectionHead, *selectionTail)),
+                nonEmptyListOf(selectionHead, *selectionTail),
                 directives,
             )
     }
@@ -171,7 +168,7 @@ class ExecutableDocumentSyntax private constructor() : DirectiveSyntax, ValueSyn
         ): InlineFragment =
             InlineFragment(
                 typeCondition,
-                selectionSet = SelectionSet(nonEmptyListOf(selectionHead, *selectionTail)),
+                selectionSet = nonEmptyListOf(selectionHead, *selectionTail),
                 directives,
             )
     }

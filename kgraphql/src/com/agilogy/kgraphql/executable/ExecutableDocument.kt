@@ -30,18 +30,18 @@ data class ExecutableDocument(
 
     fun operation(name: Name) = operationsByName[name]
 
-    fun fragment(name: Name) = fragmentsByName[name]
+    fun fragment(name: Name) = run { fragmentsByName[name] }
 
     fun <A> use(
         f:
             context(ExecutableDocumentContext)
-            () -> A
-    ): A = context(ExecutableDocumentContext(this, schemaDocument)) { f() }
+            (ExecutableDocument) -> A
+    ): A = context(ExecutableDocumentContext(this, schemaDocument)) { f(this) }
 }
 
 // https://spec.graphql.org/October2021/#ExecutableDefinition
 sealed interface HasSelectionSet {
-    val selectionSet: SelectionSet?
+    val selectionSet: NonEmptyList<Selection>?
 }
 
 sealed interface HasDirectives {
@@ -50,14 +50,14 @@ sealed interface HasDirectives {
 
 sealed interface ExecutableDefinition : HasSelectionSet {
     val nameOrId: Name
-    override val selectionSet: SelectionSet
+    override val selectionSet: NonEmptyList<Selection>
 }
 
 // 2.3 Operations
 
 data class OperationDefinition(
     val operationType: OperationType = OperationType.QUERY,
-    override val selectionSet: SelectionSet,
+    override val selectionSet: NonEmptyList<Selection>,
     val name: Name? = null,
     val variableDefinitions: List<VariableDefinition> = emptyList(),
     override val directives: List<Directive> = emptyList(),
@@ -66,10 +66,6 @@ data class OperationDefinition(
 }
 
 // 2.4 Selection Sets
-data class SelectionSet(val selections: NonEmptyList<Selection>) {
-    val fields: List<Field>
-        get() = selections.filterIsInstance<Field>()
-}
 
 sealed interface Selection : HasDirectives
 
@@ -77,7 +73,7 @@ sealed interface Selection : HasDirectives
 data class Field(
     val name: Name,
     val arguments: Map<Name, Value> = emptyMap(),
-    override val selectionSet: SelectionSet? = null,
+    override val selectionSet: NonEmptyList<Selection>? = null,
     val alias: Alias? = null,
     override val directives: List<Directive> = emptyList(),
 ) : Selection, HasSelectionSet
@@ -98,7 +94,7 @@ data class FragmentSpread(val name: Name, override val directives: List<Directiv
 data class FragmentDefinition(
     val name: Name,
     val typeCondition: NamedType,
-    override val selectionSet: SelectionSet,
+    override val selectionSet: NonEmptyList<Selection>,
     override val directives: List<Directive> = emptyList(),
 ) : ExecutableDefinition, HasDirectives {
     init {
@@ -110,7 +106,7 @@ data class FragmentDefinition(
 
 data class InlineFragment(
     val typeCondition: NamedType? = null,
-    override val selectionSet: SelectionSet,
+    override val selectionSet: NonEmptyList<Selection>,
     override val directives: List<Directive> = emptyList(),
 ) : Selection, HasSelectionSet
 

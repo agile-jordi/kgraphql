@@ -34,7 +34,7 @@ import com.agilogy.kgraphql.executable.Field
 import com.agilogy.kgraphql.executable.FragmentSpread
 import com.agilogy.kgraphql.executable.InlineFragment
 import com.agilogy.kgraphql.executable.OperationDefinition
-import com.agilogy.kgraphql.executable.SelectionSet
+import com.agilogy.kgraphql.executable.Selection
 import com.agilogy.kgraphql.executable.validation.validate
 import com.agilogy.kgraphql.schema.DefinedType
 import com.agilogy.kgraphql.schema.EnumTypeDefinition
@@ -175,7 +175,7 @@ object GraphQlExecutor {
     // 6.3 Executing Selection Sets https://spec.graphql.org/October2021/#ExecuteSelectionSet()
     context(ctx: ExecutableDocumentContext)
     fun TypedObjectValue.executeSelectionSet(
-        selectionSet: SelectionSet,
+        selectionSet: NonEmptyList<Selection>,
         variableValues: VariableValues,
     ): Either<GraphQlExecutionError, ConstObjectValue> = either {
         val groupedFieldSet = collectFields(definition, selectionSet, variableValues)
@@ -193,12 +193,12 @@ object GraphQlExecutor {
     context(ctx: ExecutableDocumentContext)
     fun collectFields(
         objectType: ObjectTypeDefinition,
-        selectionSet: SelectionSet,
+        selectionSet: NonEmptyList<Selection>,
         variableValues: VariableValues,
         visitedFragments: MutableSet<Name> = mutableSetOf(),
     ): Map<Name, List<Field>> {
         val res =
-            selectionSet.selections.asSequence().flatMap { selection ->
+            selectionSet.asSequence().flatMap { selection ->
                 // TODO: Skips
                 // TODO: Includes
                 when (selection) {
@@ -359,12 +359,8 @@ object GraphQlExecutor {
     }
 
     // https://spec.graphql.org/October2021/#MergeSelectionSets()
-    fun List<Field>.mergeSelectionSet(): SelectionSet =
-        SelectionSet(
-            asIterable()
-                .flatMap { it.selectionSet?.selections ?: emptyList() }
-                .toNonEmptyListOrThrow()
-        )
+    fun List<Field>.mergeSelectionSet(): NonEmptyList<Selection> =
+        asIterable().flatMap { it.selectionSet ?: emptyList() }.toNonEmptyListOrThrow()
 
     // https://spec.graphql.org/October2021/#CoerceResult()
     fun ConstValue.coerceResult(fieldType: DefinedType): ConstValue = this

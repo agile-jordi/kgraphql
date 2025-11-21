@@ -54,19 +54,19 @@ class ExecutableDocumentContext(
             selection.directives.forEach { indexDirective(selection, it) }
             when (selection) {
                 is Field -> {
-                    selection.selectionSet?.selections?.forEach { indexSelection(selection, it) }
+                    selection.selectionSet?.forEach { indexSelection(selection, it) }
                     selection.arguments.keys.forEach { argumentOwners[it] = selection }
                 }
 
                 is FragmentSpread -> {}
                 is InlineFragment -> {
-                    selection.selectionSet.selections.forEach { indexSelection(selection, it) }
+                    selection.selectionSet.forEach { indexSelection(selection, it) }
                 }
             }
         }
 
         doc.definitions.forEach { executableDefinition ->
-            executableDefinition.selectionSet.selections.forEach { selection ->
+            executableDefinition.selectionSet.forEach { selection ->
                 indexSelection(executableDefinition, selection)
             }
         }
@@ -79,9 +79,22 @@ val HasSelectionSet.path: Path
         when (this) {
             is FragmentDefinition -> Path.root / name
             is OperationDefinition -> Path.root / (name ?: operationType.defaultOperationTypeName)
-            is Field -> owner.path / (alias ?: name)
+            is Field -> path
             is InlineFragment -> owner.path
         }
+
+context(index: ExecutableDocumentContext)
+val Selection.path: Path
+    get() =
+        when (this) {
+            is Field -> path
+            is FragmentSpread -> owner.path / name
+            is InlineFragment -> owner.path
+        }
+
+context(index: ExecutableDocumentContext)
+val Field.path
+    get() = owner.path / (alias ?: name)
 
 context(index: ExecutableDocumentContext)
 val Selection.owner: HasSelectionSet
@@ -96,7 +109,6 @@ val HasSelectionSet.type: Either<ExecutableDocumentValidationError, OutputTypeDe
             when (this@type) {
                 is FragmentDefinition -> typeCondition.innerType.definition
                 is OperationDefinition -> type.bind()
-                // TODO: Handle errors
                 is Field -> definition.bind().type.innerType.definition
                 is InlineFragment -> typeCondition?.innerType?.definition ?: owner.type.bind()
             }

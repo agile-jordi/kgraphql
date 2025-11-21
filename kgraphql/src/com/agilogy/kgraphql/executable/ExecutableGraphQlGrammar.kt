@@ -1,6 +1,7 @@
 package com.agilogy.kgraphql.executable
 
 import arrow.core.Either
+import arrow.core.NonEmptyList
 import com.agilogy.kgraphql.common.CommonGraphQlGrammar
 import com.agilogy.kgraphql.common.Name
 import com.agilogy.kgraphql.common.NamedType
@@ -54,8 +55,8 @@ object ExecutableGraphQlGrammar : CommonGraphQlGrammar() {
 
     // 2.4 https://spec.graphql.org/October2021/#sec-Selection-Sets
 
-    private val selectionSet: Parser<SelectionSet> by
-        "{" * ::selection.ref.oneOrMore * "}" map { SelectionSet(it.toNonEmptyList()) }
+    private val selectionSet: Parser<NonEmptyList<Selection>> by
+        "{" * ::selection.ref.oneOrMore * "}" map { it.toNonEmptyList() }
 
     private val selection: Parser<Selection> by
         ::field.ref or ::inlineFragment.ref.attempt() or ::fragmentSpread.ref

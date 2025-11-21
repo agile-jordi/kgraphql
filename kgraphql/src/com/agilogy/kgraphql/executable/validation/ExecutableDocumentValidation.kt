@@ -2,6 +2,7 @@ package com.agilogy.kgraphql.executable.validation
 
 import arrow.core.Either
 import arrow.core.EitherNel
+import arrow.core.NonEmptyList
 import arrow.core.raise.context.bindNelOrAccumulate
 import arrow.core.raise.context.bindOrAccumulate
 import arrow.core.raise.context.either
@@ -18,7 +19,6 @@ import com.agilogy.kgraphql.executable.FragmentSpread
 import com.agilogy.kgraphql.executable.InlineFragment
 import com.agilogy.kgraphql.executable.OperationDefinition
 import com.agilogy.kgraphql.executable.Selection
-import com.agilogy.kgraphql.executable.SelectionSet
 import com.agilogy.kgraphql.executable.definition
 import com.agilogy.kgraphql.executable.owner
 import com.agilogy.kgraphql.executable.type
@@ -72,12 +72,13 @@ fun FragmentDefinition.validate(): EitherNel<ExecutableDocumentValidationError, 
     selectionSet.validate()
 
 context(_: ExecutableDocumentContext)
-fun SelectionSet.validate(): EitherNel<ExecutableDocumentValidationError, Unit> = eitherAccumulate {
-    selections.forEach {
-        val res = it.validate()
-        res.bindNelOrAccumulate()
+fun NonEmptyList<Selection>.validate(): EitherNel<ExecutableDocumentValidationError, Unit> =
+    eitherAccumulate {
+        forEach {
+            val res = it.validate()
+            res.bindNelOrAccumulate()
+        }
     }
-}
 
 context(_: ExecutableDocumentContext)
 fun Selection.validate(): EitherNel<ExecutableDocumentValidationError, Unit> =
