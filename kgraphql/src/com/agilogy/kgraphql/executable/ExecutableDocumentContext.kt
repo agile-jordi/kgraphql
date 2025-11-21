@@ -13,7 +13,6 @@ import com.agilogy.kgraphql.schema.DirectiveDefinition
 import com.agilogy.kgraphql.schema.FieldDefinition
 import com.agilogy.kgraphql.schema.InputValueDefinition
 import com.agilogy.kgraphql.schema.ObjectTypeDefinition
-import com.agilogy.kgraphql.schema.OutputTypeDefinitionWithFields
 import com.agilogy.kgraphql.schema.SchemaContext
 import com.agilogy.kgraphql.schema.SchemaDocument
 import com.agilogy.kgraphql.schema.TypeDefinition
@@ -80,7 +79,7 @@ val HasSelectionSet.path: Path
             is FragmentDefinition -> Path.root / name
             is OperationDefinition -> Path.root / (name ?: operationType.defaultOperationTypeName)
             is Field -> path
-            is InlineFragment -> owner.path
+            is InlineFragment -> path
         }
 
 context(index: ExecutableDocumentContext)
@@ -89,8 +88,12 @@ val Selection.path: Path
         when (this) {
             is Field -> path
             is FragmentSpread -> owner.path / name
-            is InlineFragment -> owner.path
+            is InlineFragment -> path
         }
+
+context(index: ExecutableDocumentContext)
+val InlineFragment.path
+    get() = owner.path
 
 context(index: ExecutableDocumentContext)
 val Field.path
@@ -103,7 +106,19 @@ val Selection.owner: HasSelectionSet
             ?: throw IllegalArgumentException("Selection $this does not exist")
 
 context(index: ExecutableDocumentContext)
-val HasSelectionSet.type: Either<ExecutableDocumentValidationError, OutputTypeDefinitionWithFields>
+val OperationDefinition.type: Either<UnsupportedOperation, ObjectTypeDefinition>
+    get() = either {
+        index.schemaDocument.schemaDefinition
+            .rootOperationTypeDefinition(operationType)
+            .ensureNotNull(UnsupportedOperation(operationType))
+            .bind()
+            .typeName
+            .innerType
+            .definition as ObjectTypeDefinition // TODO: Handle errors
+    }
+
+context(index: ExecutableDocumentContext)
+val HasSelectionSet.type: Either<ExecutableDocumentValidationError, TypeDefinition>
     get() = either {
         val typeDefinition: TypeDefinition =
             when (this@type) {
@@ -112,15 +127,17 @@ val HasSelectionSet.type: Either<ExecutableDocumentValidationError, OutputTypeDe
                 is Field -> definition.bind().type.innerType.definition
                 is InlineFragment -> typeCondition?.innerType?.definition ?: owner.type.bind()
             }
-        typeDefinition as OutputTypeDefinitionWithFields
+        typeDefinition
     }
 
 context(index: ExecutableDocumentContext)
 val Field.definition: Either<ExecutableDocumentValidationError, FieldDefinition>
     get() = either {
-        val ownerType = owner.type.bind()
+        val ownerType = owner.type.bind() as ObjectTypeDefinition // TODO: Handle errors
         ownerType.field(name).ensureNotNull(FieldDoesNotExist(path, ownerType.name, name)).bind()
     }
+
+// TODO: Tests from here on:
 
 context(index: ExecutableDocumentContext)
 val Name.argumentOwner: Field
@@ -148,18 +165,6 @@ val Name.directiveArgumentDefinition: InputValueDefinition
 context(index: ExecutableDocumentContext)
 val Directive.definition: DirectiveDefinition
     get() = index.schemaDocument.directive(name)!! // TODO: Handle errors
-
-context(index: ExecutableDocumentContext)
-val OperationDefinition.type: Either<UnsupportedOperation, ObjectTypeDefinition>
-    get() = either {
-        index.schemaDocument.schemaDefinition
-            .rootOperationTypeDefinition(operationType)
-            .ensureNotNull(UnsupportedOperation(operationType))
-            .bind()
-            .typeName
-            .innerType
-            .definition as ObjectTypeDefinition // TODO: Handle errors
-    }
 
 fun <A : Any, E> A?.ensureNotNull(error: E): Either<E, A> =
     if (this == null) Either.Left(error) else Either.Right(this)

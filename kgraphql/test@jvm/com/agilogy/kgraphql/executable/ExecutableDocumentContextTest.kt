@@ -4,6 +4,8 @@ import arrow.core.Either
 import arrow.core.getOrElse
 import com.agilogy.kgraphql.common.Path
 import com.agilogy.kgraphql.common.name
+import com.agilogy.kgraphql.schema.ObjectTypeDefinition
+import com.agilogy.kgraphql.schema.ScalarTypeDefinition
 import com.agilogy.kgraphql.schema.SchemaDocument
 import com.agilogy.kgraphql.schema.parseGraphQlSchemaDocument
 import kotlin.test.Test
@@ -23,42 +25,69 @@ class ExecutableDocumentContextTest {
     val queryDogName = parseGraphQlExecutableDocument(schema, "query { dog { name } }").getOrFail()
 
     @Test
-    fun operationPath() {
+    fun operation() {
         parse("""query QueryName{ dog { name } }""").use { doc ->
             val queryDefinition = doc.operations[0]
-            doc.use { assertEquals(Path.root / "QueryName", queryDefinition.path) }
+            assertEquals(Path.root / "QueryName", queryDefinition.path)
+            assertEquals(schema.type("Query".name), queryDefinition.type.getOrFail())
         }
     }
 
     @Test
-    fun anonymousOperationPath() {
-        val queryDefinition = queryDogName.definitions[0]
-        queryDogName.use { assertEquals(Path.root / "Query", queryDefinition.path) }
-    }
+    fun anonymousOperation() =
+        queryDogName.use {
+            val queryDefinition = queryDogName.definitions[0]
+            assertEquals(Path.root / "Query", queryDefinition.path)
+            assertEquals(schema.type("Query".name), queryDefinition.type.getOrFail())
+        }
 
     @Test
-    fun selectionPath() {
-        val dog = queryDogName.definitions[0].selectionSet[0]
+    fun selection() {
+        val query = queryDogName.definitions[0]
+        val dog = query.selectionSet[0]
         val name = (dog as Field).selectionSet!![0]
-        queryDogName.use { assertEquals(Path.root / "Query" / "dog", dog.path) }
-        queryDogName.use { assertEquals(Path.root / "Query" / "dog" / "name", name.path) }
+        queryDogName.use {
+            assertEquals(Path.root / "Query" / "dog", dog.path)
+            assertEquals(query, dog.owner)
+            assertEquals(schema.type("Dog".name), dog.type.getOrFail())
+            assertEquals(Path.root / "Query" / "dog" / "name", name.path)
+            assertEquals(dog, name.owner)
+            assertEquals(ScalarTypeDefinition.String, (name as Field).type.getOrFail())
+        }
     }
 
     @Test
-    fun fragmentDefinitionPath() =
+    fun field() {
+        val query = queryDogName.definitions[0]
+        val dog = query.selectionSet[0] as Field
+        val dogType = schema.type("Dog".name) as ObjectTypeDefinition
+        val name = dog.selectionSet!![0] as Field
+        queryDogName.use {
+            assertEquals(ScalarTypeDefinition.String, name.type.getOrFail())
+            assertEquals(dogType.field("name".name), name.definition.getOrFail())
+        }
+    }
+
+    @Test
+    fun fragment() =
         parse(""" fragment dogFields on Dog { name nickname } """).use { doc ->
             val dogFields = doc.fragment("dogFields".name)!!
             val name = dogFields.selectionSet[0]
 
             assertEquals(Path.root / "dogFields", dogFields.path)
             assertEquals(Path.root / "dogFields" / "name", name.path)
+            assertEquals(schema.type("Dog".name), dogFields.type.getOrFail())
         }
 
     @Test
-    fun inlineFragmentPath() =
+    fun inlineFragment() =
         parse(""" { ...on Dog { name } } """).use { doc ->
-            val onDog = doc.operations[0].selectionSet[0]
+            val query = doc.operations[0]
+            val onDog = query.selectionSet[0]
+            assertEquals(query, onDog.owner)
             assertEquals(Path.root / "Query", onDog.path)
+            assertEquals(Path.root / "Query", (onDog as InlineFragment).path)
+            assertEquals(schema.type("Dog".name), onDog.type.getOrFail())
         }
 
     @Test
@@ -71,7 +100,9 @@ class ExecutableDocumentContextTest {
                     .trimIndent()
             )
             .use { doc ->
-                val dogFieldsSpread = doc.operations[0].selectionSet[0]
+                val query = doc.operations[0]
+                val dogFieldsSpread = query.selectionSet[0]
+                assertEquals(query, dogFieldsSpread.owner)
                 assertEquals(Path.root / "Query" / "dogFields", dogFieldsSpread.path)
             }
 
