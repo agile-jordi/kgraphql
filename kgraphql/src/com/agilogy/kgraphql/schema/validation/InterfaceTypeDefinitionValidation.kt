@@ -3,9 +3,9 @@ package com.agilogy.kgraphql.schema.validation
 import arrow.core.toNonEmptyListOrNull
 import arrow.core.toNonEmptyListOrThrow
 import com.agilogy.kgraphql.schema.InterfaceTypeDefinition
-import com.agilogy.kgraphql.schema.SchemaDocument
+import com.agilogy.kgraphql.schema.SchemaContext
 
-context(document: SchemaDocument)
+context(ctx: SchemaContext)
 fun InterfaceTypeDefinition.validate(): List<ObjectTypeDefinitionValidationError> =
     listOfNotNull(
             listOfNotNull(

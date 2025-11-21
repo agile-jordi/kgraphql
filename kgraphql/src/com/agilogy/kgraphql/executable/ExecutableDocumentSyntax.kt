@@ -13,6 +13,7 @@ import com.agilogy.kgraphql.common.TypeSyntax
 import com.agilogy.kgraphql.common.Value
 import com.agilogy.kgraphql.common.ValueSyntax
 import com.agilogy.kgraphql.common.Variable
+import com.agilogy.kgraphql.schema.SchemaDocument
 import kotlin.jvm.JvmName
 
 class ExecutableDocumentSyntax private constructor() : DirectiveSyntax, ValueSyntax, TypeSyntax {
@@ -178,8 +179,11 @@ class ExecutableDocumentSyntax private constructor() : DirectiveSyntax, ValueSyn
     fun String.variable(type: Type, defaultValue: ConstValue? = null) =
         VariableDefinition(Variable(Name(this)), type, defaultValue)
 
-    fun executableDocumentOf(head: ExecutableDefinition, vararg tail: ExecutableDefinition) =
-        ExecutableDocument(nonEmptyListOf(head, *tail))
+    fun executableDocumentOf(
+        schemaDocument: SchemaDocument,
+        head: ExecutableDefinition,
+        vararg tail: ExecutableDefinition,
+    ) = ExecutableDocument(schemaDocument, nonEmptyListOf(head, *tail))
 
     companion object {
 

@@ -1,11 +1,15 @@
 package com.agilogy.kgraphql.executable.validation
 
 import arrow.core.Either
+import arrow.core.NonEmptyList
 import arrow.core.getOrElse
+import arrow.core.left
+import arrow.core.nonEmptyListOf
 import arrow.core.toNonEmptyListOrThrow
 import com.agilogy.kgraphql.common.Name
 import com.agilogy.kgraphql.common.OperationType
 import com.agilogy.kgraphql.common.Path.Companion.root
+import com.agilogy.kgraphql.common.name
 import com.agilogy.kgraphql.executable.parseGraphQlExecutableDocument
 import com.agilogy.kgraphql.schema.InterfaceTypeDefinition
 import com.agilogy.kgraphql.schema.ObjectTypeDefinition
@@ -19,7 +23,7 @@ import kotlin.test.fail
 
 class ExecutableDocumentValidationTest {
 
-    val schema =
+    val schema: SchemaDocument =
         parseGraphQlSchemaDocument(this.javaClass.getResource("example101.graphql")!!.readText())
             .getOrElse {
                 throw IllegalArgumentException("Failed to parse example schema:\n${it.show()}")
@@ -38,56 +42,52 @@ class ExecutableDocumentValidationTest {
 
     @Test
     fun example103() =
-        context(schema) {
-            assertEquals(
-                emptyList(),
-                parseAndValidate(
+        assertEquals(
+            Unit,
+            parseAndValidate(
+                    schema,
                     """
                     query getDogName { dog { name } }
                     query getOwnerName { dog { owner { name } } }
                     """
-                        .trimIndent()
-                ),
-            )
-        }
+                        .trimIndent(),
+                )
+                .getOrFail(),
+        )
 
     @Test
-    fun counterExample104() =
-        context(schema) {
-            val doc =
-                parse(
-                    """
-                    query getName { dog { name } }
-                    query getName { dog { owner { name } } }
-                    """
-                        .trimIndent()
-                )
-            val name = Name("getName")
-            val operations = doc.operations.toNonEmptyListOrThrow()
-            assertEquals(listOf(DuplicateOperationName(name, operations)), doc.validate())
-        }
+    fun counterExample104() {
+        val doc =
+            parse(
+                schema,
+                """
+                query getName { dog { name } }
+                query getName { dog { owner { name } } }
+                """
+                    .trimIndent(),
+            )
+        val name = Name("getName")
+        val operations = doc.operations.toNonEmptyListOrThrow()
+        assertEquals(leftNel(DuplicateOperationName(name)), doc.validate())
+    }
 
     @Test
-    fun counterExample105() =
-        context(schema) {
-            val doc =
-                parse(
-                    """
-                    query dogOperation { dog { name } }
-                    mutation dogOperation { mutateDog { id } }
-                    """
-                        .trimIndent()
-                )
-            val name = Name("dogOperation")
-            val operations = doc.operations.toNonEmptyListOrThrow()
-            assertEquals(
-                listOf(
-                    DuplicateOperationName(name, operations),
-                    UnsupportedOperation(OperationType.MUTATION),
-                ),
-                doc.validate(),
+    fun counterExample105() {
+        val doc =
+            parse(
+                schema,
+                """
+                query dogOperation { dog { name } }
+                mutation dogOperation { mutateDog { id } }
+                """
+                    .trimIndent(),
             )
-        }
+        val name = Name("dogOperation")
+        assertEquals(
+            leftNel(DuplicateOperationName(name), UnsupportedOperation(OperationType.MUTATION)),
+            doc.validate(),
+        )
+    }
 
     // 5.2.2 Anonymous Operation Definitions
 
@@ -95,24 +95,21 @@ class ExecutableDocumentValidationTest {
     // https://spec.graphql.org/October2021/#sec-Lone-Anonymous-Operation
 
     @Test
-    fun example106() =
-        context(schema) {
-            assertEquals(emptyList(), parseAndValidate(""" { dog { name } } """.trimIndent()))
-        }
+    fun example106() = parseAndValidate(schema, """ { dog { name } } """.trimIndent()).getOrFail()
 
     @Test
-    fun counterExample107() =
-        context(schema) {
-            val doc =
-                parse(
-                    """
-                    { dog { name } }
-                    query getName { dog { owner { name } } }
-                    """
-                        .trimIndent()
-                )
-            assertEquals(listOf(AnonymousNotSingleOperation), doc.validate())
-        }
+    fun counterExample107() {
+        val doc =
+            parse(
+                schema,
+                """
+                { dog { name } }
+                query getName { dog { owner { name } } }
+                """
+                    .trimIndent(),
+            )
+        assertEquals(leftNel(AnonymousNotSingleOperation), doc.validate())
+    }
 
     // 5.2.3 https://spec.graphql.org/October2021/#sec-Subscription-Operation-Definitions
 
@@ -124,79 +121,93 @@ class ExecutableDocumentValidationTest {
     // https://spec.graphql.org/September2025/#sec-Field-Selections
 
     @Test
-    fun counterExample121Oct2025() =
-        context(schema) {
-            val doc =
-                parse(
-                    """
-                    fragment fieldNotDefined on Dog { meowVolume }
-                    fragment aliasedLyingFieldTargetNotDefined on Dog { barkVolume: kawVolume }
-                    """
-                        .trimIndent()
+    fun counterExample121Oct2025() {
+        val doc =
+            parse(
+                schema,
+                """
+                fragment fieldNotDefined on Dog { meowVolume }
+                fragment aliasedLyingFieldTargetNotDefined on Dog { barkVolume: kawVolume }
+                """
+                    .trimIndent(),
+            )
+        assertEquals(
+            leftNel(
+                FieldDoesNotExist(
+                    root / "fieldNotDefined" / "meowVolume",
+                    dog.name,
+                    "meowVolume".name,
+                ),
+                FieldDoesNotExist(
+                    root / "aliasedLyingFieldTargetNotDefined" / "barkVolume",
+                    dog.name,
+                    "kawVolume".name,
+                ),
+            ),
+            doc.validate(),
+        )
+    }
+
+    @Test
+    fun example122Oct2025() {
+        parse(schema, """ fragment interfaceFieldSelection on Pet { name } """)
+            .validate()
+            .getOrFail()
+    }
+
+    @Test
+    fun counterExample123Oct2025() {
+        assertEquals(
+            leftNel(
+                FieldDoesNotExist(
+                    root / "definedOnImplementersButNotInterface" / "nickname",
+                    pet.name,
+                    "nickname".name,
                 )
-            assertEquals(
-                listOf(
-                    FieldDoesNotExist(root / "fieldNotDefined" / "meowVolume", dog),
-                    FieldDoesNotExist(root / "aliasedLyingFieldTargetNotDefined" / "kawVolume", dog),
+            ),
+            parse(schema, """fragment definedOnImplementersButNotInterface on Pet { nickname }""")
+                .validate(),
+        )
+    }
+
+    @Test
+    fun counterExample124Oct2025WithoutIntrospection() {
+        parse(
+                schema,
+                """
+                fragment inDirectFieldSelectionOnUnion on CatOrDog {
+                  ... on Pet { name }
+                  ... on Dog { barkVolume }
+                }
+                """
+                    .trimIndent(),
+            )
+            .validate()
+            .getOrFail()
+    }
+
+    @Test
+    fun counterExample125Oct2025() {
+        assertEquals(
+            leftNel(
+                FieldDoesNotExist(
+                    root / "directFieldSelectionOnUnion" / "name",
+                    catOrDog.name,
+                    "name".name,
                 ),
-                doc.validate(),
-            )
-        }
-
-    @Test
-    fun example122Oct2025() =
-        context(schema) {
-            assertEquals(
-                emptyList(),
-                parse(""" fragment interfaceFieldSelection on Pet { name } """).validate(),
-            )
-        }
-
-    @Test
-    fun counterExample123Oct2025() =
-        context(schema) {
-            assertEquals(
-                listOf(
-                    FieldDoesNotExist(
-                        root / "definedOnImplementersButNotInterface" / "nickname",
-                        pet,
-                    )
+                FieldDoesNotExist(
+                    root / "directFieldSelectionOnUnion" / "barkVolume",
+                    catOrDog.name,
+                    "barkVolume".name,
                 ),
-                parse("""fragment definedOnImplementersButNotInterface on Pet { nickname }""")
-                    .validate(),
-            )
-        }
-
-    @Test
-    fun counterExample124Oct2025WithoutIntrospection() =
-        context(schema) {
-            assertEquals(
-                emptyList(),
-                parse(
-                        """
-                        fragment inDirectFieldSelectionOnUnion on CatOrDog {
-                          ... on Pet { name }
-                          ... on Dog { barkVolume }
-                        }
-                        """
-                            .trimIndent()
-                    )
-                    .validate(),
-            )
-        }
-
-    @Test
-    fun counterExample125Oct2025() =
-        context(schema) {
-            assertEquals(
-                listOf(
-                    FieldDoesNotExist(root / "directFieldSelectionOnUnion" / "name", catOrDog),
-                    FieldDoesNotExist(root / "directFieldSelectionOnUnion" / "barkVolume", catOrDog),
-                ),
-                parse(""" fragment directFieldSelectionOnUnion on CatOrDog { name barkVolume } """)
-                    .validate(),
-            )
-        }
+            ),
+            parse(
+                    schema,
+                    """ fragment directFieldSelectionOnUnion on CatOrDog { name barkVolume } """,
+                )
+                .validate(),
+        )
+    }
 
     // 5.3.2 Field Selection Merging
     // https://spec.graphql.org/September2025/#sec-Field-Selection-Merging
@@ -212,16 +223,23 @@ class ExecutableDocumentValidationTest {
     // https://spec.graphql.org/October2021/#sec-Validation.Arguments
 
     // TODO: From here on
+
+    fun <E, A> Either<E, A>.getOrFail() = getOrElse { fail("Expected Right but got $it") }
 }
 
-private fun parse(document: String) = parseGraphQlExecutableDocument(document).getOrFail()
+private fun parse(schema: SchemaDocument, document: String) =
+    parseGraphQlExecutableDocument(schema, document).getOrFail()
 
-context(_: SchemaDocument)
-private fun parseAndValidate(document: String) =
-    parseGraphQlExecutableDocument(document).getOrFail().validate()
+private fun parseAndValidate(schema: SchemaDocument, document: String) =
+    parseGraphQlExecutableDocument(schema, document).getOrFail().validate()
 
 private fun <A> Either<ParseResult.Error, A>.getOrFail() = getOrElse {
     fail("Failed to parse document:\n${it.show()}")
 }
 
 @Suppress("UNCHECKED_CAST") fun <A> Any.castOrThrow(): A = this as A
+
+fun <Error> leftNel(
+    errorsHead: Error,
+    vararg errorsTail: Error,
+): Either<NonEmptyList<Error>, Nothing> = nonEmptyListOf(errorsHead, *errorsTail).left()

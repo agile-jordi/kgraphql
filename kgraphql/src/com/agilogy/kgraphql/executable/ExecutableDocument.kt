@@ -9,12 +9,16 @@ import com.agilogy.kgraphql.common.OperationType
 import com.agilogy.kgraphql.common.Type
 import com.agilogy.kgraphql.common.Value
 import com.agilogy.kgraphql.common.Variable
+import com.agilogy.kgraphql.schema.SchemaDocument
 import kotlin.getValue
 
 // GraphQL Language (Spec October 2021 §2) minimal AST model
 // https://spec.graphql.org/October2021/#ExecutableDocument
 
-data class ExecutableDocument(val definitions: NonEmptyList<ExecutableDefinition>) {
+data class ExecutableDocument(
+    val schemaDocument: SchemaDocument,
+    val definitions: NonEmptyList<ExecutableDefinition>,
+) {
     val operations
         get() = definitions.filterIsInstance<OperationDefinition>()
 
@@ -27,6 +31,12 @@ data class ExecutableDocument(val definitions: NonEmptyList<ExecutableDefinition
     fun operation(name: Name) = operationsByName[name]
 
     fun fragment(name: Name) = fragmentsByName[name]
+
+    fun <A> use(
+        f:
+            context(ExecutableDocumentContext)
+            () -> A
+    ): A = context(ExecutableDocumentContext(this, schemaDocument)) { f() }
 }
 
 // https://spec.graphql.org/October2021/#ExecutableDefinition
@@ -52,7 +62,7 @@ data class OperationDefinition(
     val variableDefinitions: List<VariableDefinition> = emptyList(),
     override val directives: List<Directive> = emptyList(),
 ) : ExecutableDefinition, HasDirectives {
-    override val nameOrId: Name = name ?: Name(operationType.defaultOperatonTypeName)
+    override val nameOrId: Name = name ?: operationType.defaultOperationTypeName
 }
 
 // 2.4 Selection Sets

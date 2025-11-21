@@ -14,19 +14,15 @@ sealed interface DefinedType {
     data class NonNull(val ofType: Nullable) : DefinedType
 }
 
-context(schema: SchemaDocument)
-val NamedType.definition: TypeDefinition?
-    get() = schema.type(name)
-
-context(schema: SchemaDocument)
+context(ctx: SchemaContext)
 val NullableType.defined: DefinedType.Nullable
     get() =
         when (this) {
             is ListType -> DefinedType.List(ofType.defined)
-            is NamedType -> definition!!
+            is NamedType -> definition
         }
 
-context(schema: SchemaDocument)
+context(ctx: SchemaContext)
 val Type.defined: DefinedType
     get() =
         when (this) {
@@ -34,3 +30,7 @@ val Type.defined: DefinedType
             is ListType,
             is NamedType -> defined
         }
+
+context(ctx: SchemaContext)
+val NamedType.definition: TypeDefinition
+    get() = ctx.schemaDocument.type(this.name)!! // TODO: Handle errors

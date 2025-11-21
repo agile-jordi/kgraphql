@@ -17,7 +17,7 @@ import com.agilogy.kgraphql.schema.SchemaDocumentSyntax.Companion.graphQl
 // 3. Type System
 
 // https://spec.graphql.org/October2021/#TypeSystemExtensionDocument
-data class SchemaDocument(val definitions: NonEmptyList<TypeSystemDefinitionOrExtension>) {
+data class SchemaDocument(val definitions: List<TypeSystemDefinitionOrExtension>) {
     val types: List<TypeDefinition> by lazy { definitions.filterIsInstance<TypeDefinition>() }
 
     // TODO: Add introspection built-in types
@@ -30,12 +30,9 @@ data class SchemaDocument(val definitions: NonEmptyList<TypeSystemDefinitionOrEx
             ?: types
                 .mapNotNull { typeDefinition ->
                     OperationType.entries
-                        .find { it.defaultOperatonTypeName == typeDefinition.name.value }
+                        .find { it.defaultOperationTypeName == typeDefinition.name }
                         ?.let {
-                            RootOperationTypeDefinition(
-                                it,
-                                NamedType(Name(it.defaultOperatonTypeName)),
-                            )
+                            RootOperationTypeDefinition(it, NamedType(it.defaultOperationTypeName))
                         }
                 }
                 .ifEmpty { null }
@@ -48,6 +45,12 @@ data class SchemaDocument(val definitions: NonEmptyList<TypeSystemDefinitionOrEx
     fun type(name: Name): TypeDefinition? = allTypes.find { it.name == name }
 
     fun directive(name: Name): DirectiveDefinition? = directives.find { it.name == name }
+
+    fun <A> use(
+        block:
+            context(SchemaContext)
+            () -> A
+    ): A = context(SchemaContext(this)) { block() }
 }
 
 internal val SchemaDocument.schemaDefinitions: List<SchemaDefinition>

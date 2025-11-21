@@ -1,21 +1,15 @@
 package com.agilogy.kgraphql.executable.validation
 
-import arrow.core.NonEmptyList
 import com.agilogy.kgraphql.common.Name
 import com.agilogy.kgraphql.common.OperationType
 import com.agilogy.kgraphql.common.Path
-import com.agilogy.kgraphql.executable.OperationDefinition
-import com.agilogy.kgraphql.schema.OutputTypeDefinitionWithFields
 import com.agilogy.kgraphql.schema.TypeDefinition
 
 sealed interface ExecutableDocumentValidationError {
     val path: Path
 }
 
-data class DuplicateOperationName(
-    val name: Name,
-    val operations: NonEmptyList<OperationDefinition>,
-) : ExecutableDocumentValidationError {
+data class DuplicateOperationName(val name: Name) : ExecutableDocumentValidationError {
     override val path = Path.root / name.value
 }
 
@@ -30,7 +24,7 @@ data class UnsupportedOperation(val operationType: OperationType) :
 
 sealed interface ExecutableDefinitionValidationError : ExecutableDocumentValidationError
 
-data class FieldDoesNotExist(override val path: Path, val type: OutputTypeDefinitionWithFields) :
+data class FieldDoesNotExist(override val path: Path, val typeName: Name, val fieldName: Name) :
     ExecutableDefinitionValidationError
 
 data class TypeDoesNotAdmitSelection(override val path: Path, val type: TypeDefinition) :

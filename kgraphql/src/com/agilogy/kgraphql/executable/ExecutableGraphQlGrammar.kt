@@ -6,6 +6,7 @@ import com.agilogy.kgraphql.common.Name
 import com.agilogy.kgraphql.common.NamedType
 import com.agilogy.kgraphql.common.OperationType
 import com.agilogy.kgraphql.executable.ExecutableGraphQlGrammar.executableDocument
+import com.agilogy.kgraphql.schema.SchemaDocument
 import com.agilogy.kpc.ParseResult
 import com.agilogy.kpc.Parser
 import com.agilogy.kpc.Parser.Companion.eof
@@ -16,17 +17,19 @@ import com.agilogy.kpc.regexToken
 import com.agilogy.kpc.times
 
 fun parseGraphQlExecutableDocument(
-    document: String
-): Either<ParseResult.Error, ExecutableDocument> = executableDocument.parseCompletely(document)
+    schemaDocument: SchemaDocument,
+    document: String,
+): Either<ParseResult.Error, ExecutableDocument> =
+    executableDocument(schemaDocument).parseCompletely(document)
 
 object ExecutableGraphQlGrammar : CommonGraphQlGrammar() {
 
     // 2.2 https://spec.graphql.org/October2021/#sec-Document
 
-    val executableDocument: Parser<ExecutableDocument> by
+    fun executableDocument(schemaDocument: SchemaDocument): Parser<ExecutableDocument> =
         ws * ::executableDefinition.ref.oneOrMore * eof map
             {
-                ExecutableDocument(it.toNonEmptyList())
+                ExecutableDocument(schemaDocument, it.toNonEmptyList())
             }
 
     private val executableDefinition: Parser<ExecutableDefinition> by

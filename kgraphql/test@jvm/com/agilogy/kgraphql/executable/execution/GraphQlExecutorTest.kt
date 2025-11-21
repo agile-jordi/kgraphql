@@ -20,7 +20,7 @@ class GraphQlExecutorTest {
 
     @Test
     fun testSimpleExecution() {
-        val schema = graphQl {
+        val schema: SchemaDocument = graphQl {
             SchemaDocument(
                 nonEmptyListOf(
                     ObjectTypeDefinition(
@@ -34,11 +34,11 @@ class GraphQlExecutorTest {
             )
         }
         val request =
-            ExecutableDocumentSyntax.graphQl { executableDocumentOf(query("hello".field)) }
+            ExecutableDocumentSyntax.graphQl { executableDocumentOf(schema, query("hello".field)) }
         val initialValue = graphQl {
             ConstObjectValue(linkedHashMapOf(Name("hello") to "world".value))
         }
-        val result = context(schema) { request.execute(initialValue = initialValue) }
+        val result = request.use { request.execute(initialValue = initialValue) }
         assertEquals(
             graphQl { ObjectValue(linkedMapOf(Name("hello") to "world".value)) },
             result.getOrElse { fail("Failed to execute query: $it") },

@@ -5,10 +5,10 @@ import arrow.core.toNonEmptyListOrThrow
 import com.agilogy.kgraphql.common.Name
 import com.agilogy.kgraphql.schema.InputObjectTypeDefinition
 import com.agilogy.kgraphql.schema.InputValueDefinition
-import com.agilogy.kgraphql.schema.SchemaDocument
+import com.agilogy.kgraphql.schema.SchemaContext
 import kotlin.collections.component1
 
-context(document: SchemaDocument)
+context(ctx: SchemaContext)
 fun InputObjectTypeDefinition.validate(): List<InputObjectTypeDefinitionValidationError> =
     listOfNotNull(
             // 1. An Input Object type must define one or more input fields. (type level)

@@ -30,11 +30,11 @@ class IdentityMap<A, B>() : MutableMap<A, B> {
 
     override fun containsValue(value: B): Boolean = internalMap.containsValue(value)
 
-    override fun get(key: A): B? = internalMap.get(ObjectKey(key))
+    override fun get(key: A): B? = internalMap[ObjectKey(key)]
 }
 
 internal class ObjectKey<A>(val value: A) {
-    override fun equals(other: Any?): Boolean = this === other
+    override fun equals(other: Any?): Boolean = other is ObjectKey<A> && value === other.value
 
     override fun hashCode(): Int = value.hashCode()
 }

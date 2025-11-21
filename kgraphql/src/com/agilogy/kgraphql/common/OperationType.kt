@@ -5,8 +5,8 @@ package com.agilogy.kgraphql.common
 
 // 2.3 Operations
 
-enum class OperationType(val label: String, val defaultOperatonTypeName: String = label) {
-    QUERY("query", "Query"),
-    MUTATION("mutation", "Mutation"),
-    SUBSCRIPTION("subscription", "Subscription"),
+enum class OperationType(val label: String, val defaultOperationTypeName: Name = Name(label)) {
+    QUERY("query", Name("Query")),
+    MUTATION("mutation", Name("Mutation")),
+    SUBSCRIPTION("subscription", Name("Subscription")),
 }

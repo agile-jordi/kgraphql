@@ -1,9 +1,17 @@
 package com.agilogy.kgraphql.executable.validation
 
-import arrow.core.toNonEmptyListOrThrow
-import com.agilogy.kgraphql.common.Path
+import arrow.core.Either
+import arrow.core.EitherNel
+import arrow.core.raise.context.bindNelOrAccumulate
+import arrow.core.raise.context.bindOrAccumulate
+import arrow.core.raise.context.either
+import arrow.core.toNonEmptyListOrNull
+import com.agilogy.arrow.utils.accumulate
+import com.agilogy.arrow.utils.accumulateAll
+import com.agilogy.arrow.utils.eitherAccumulate
 import com.agilogy.kgraphql.executable.ExecutableDefinition
 import com.agilogy.kgraphql.executable.ExecutableDocument
+import com.agilogy.kgraphql.executable.ExecutableDocumentContext
 import com.agilogy.kgraphql.executable.Field
 import com.agilogy.kgraphql.executable.FragmentDefinition
 import com.agilogy.kgraphql.executable.FragmentSpread
@@ -11,110 +19,93 @@ import com.agilogy.kgraphql.executable.InlineFragment
 import com.agilogy.kgraphql.executable.OperationDefinition
 import com.agilogy.kgraphql.executable.Selection
 import com.agilogy.kgraphql.executable.SelectionSet
-import com.agilogy.kgraphql.schema.ObjectTypeDefinition
-import com.agilogy.kgraphql.schema.OutputTypeDefinitionWithFields
-import com.agilogy.kgraphql.schema.SchemaDocument
-import com.agilogy.kgraphql.schema.definition
+import com.agilogy.kgraphql.executable.definition
+import com.agilogy.kgraphql.executable.owner
+import com.agilogy.kgraphql.executable.type
 
-context(schema: SchemaDocument)
-fun ExecutableDocument.validate(): List<ExecutableDocumentValidationError> =
-    listOfNotNull(
-            // 5.2 Operations
-            // 5.2.1 Named Operation Definitions
-            // 5.2.1.1 Operation Name Uniqueness
-            // https://spec.graphql.org/October2021/#sec-Operation-Name-Uniqueness
-            operations
-                .mapNotNull { it.takeIf { it.name != null } }
-                .groupBy { it.name }
-                .filter { it.value.size > 1 }
-                .mapNotNull { (name, operations) ->
-                    DuplicateOperationName(name!!, operations.toNonEmptyListOrThrow())
-                },
-            // 5.2.2 Anonymous Operation Definitions
-            // 5.2.2.1 Lone Anonymous Operation
-            // https://spec.graphql.org/October2021/#sec-Lone-Anonymous-Operation
-            listOf(AnonymousNotSingleOperation).takeIf {
-                operations.size > 1 && operations.any { it.name == null }
-            },
-            // 5.2.3 Subscription Operation Definitions
-            // https://spec.graphql.org/October2021/#sec-Subscription-Operation-Definitions
-            // TODO
+fun ExecutableDocument.validate(): EitherNel<ExecutableDocumentValidationError, Unit> = use {
+    eitherAccumulate {
 
-            definitions.toList().flatMap { it.validate() },
-        )
-        .flatten()
+        // 5.2 Operations
+        // 5.2.1 Named Operation Definitions
+        // 5.2.1.1 Operation Name Uniqueness
+        // https://spec.graphql.org/October2021/#sec-Operation-Name-Uniqueness
+        operations
+            .mapNotNull { it.takeIf { it.name != null } }
+            .groupBy { it.name }
+            .filter { it.value.size > 1 }
+            .asIterable()
+            .toNonEmptyListOrNull()
+            ?.let { duplicates ->
+                accumulateAll(duplicates.map { (name, _) -> DuplicateOperationName(name!!) })
+            }
+        // 5.2.2 Anonymous Operation Definitions
+        // 5.2.2.1 Lone Anonymous Operation
+        // https://spec.graphql.org/October2021/#sec-Lone-Anonymous-Operation
+        if (operations.size > 1 && operations.any { it.name == null })
+            accumulate(AnonymousNotSingleOperation)
+        // 5.2.3 Subscription Operation Definitions
+        // https://spec.graphql.org/October2021/#sec-Subscription-Operation-Definitions
+        // TODO
 
-context(schema: SchemaDocument)
-fun ExecutableDefinition.validate(): List<ExecutableDocumentValidationError> =
-    when (this) {
-        is FragmentDefinition -> this.validate()
-        is OperationDefinition -> this.validate()
+        definitions.toList().forEach { it.validate().bindNelOrAccumulate() }
     }
-
-context(schema: SchemaDocument)
-fun OperationDefinition.validate(): List<ExecutableDocumentValidationError> {
-    val type = schema.schemaDefinition.rootOperationTypeDefinition(operationType)?.typeName
-    return if (type == null) listOf(UnsupportedOperation(operationType))
-    else selectionSet.validate(Path.root / nameOrId, type.definition as ObjectTypeDefinition)
 }
 
-context(schema: SchemaDocument)
-fun FragmentDefinition.validate(): List<ExecutableDocumentValidationError> {
-    val type = typeCondition.definition as OutputTypeDefinitionWithFields
-    return selectionSet.validate(Path.root / name, type)
-}
-
-context(schema: SchemaDocument)
-fun SelectionSet.validate(
-    path: Path,
-    type: OutputTypeDefinitionWithFields,
-): List<ExecutableDefinitionValidationError> =
-    selections.toList().flatMap { it.validate(path, type) }
-
-context(schema: SchemaDocument)
-fun Selection.validate(
-    path: Path,
-    type: OutputTypeDefinitionWithFields,
-): List<ExecutableDefinitionValidationError> =
+context(schema: ExecutableDocumentContext)
+fun ExecutableDefinition.validate(): EitherNel<ExecutableDocumentValidationError, Unit> =
     when (this) {
-        is Field -> validateField(path, type)
-        is FragmentSpread -> validateFragmentSpread()
-        is InlineFragment -> validateInlineFragment(path, type)
+        is FragmentDefinition -> validate()
+        is OperationDefinition -> validate()
     }
 
-context(schema: SchemaDocument)
-fun Field.validateField(
-    parentPath: Path,
-    owner: OutputTypeDefinitionWithFields,
-): List<ExecutableDefinitionValidationError> {
-    val path = parentPath / name
+context(schema: ExecutableDocumentContext)
+fun OperationDefinition.validate(): EitherNel<ExecutableDocumentValidationError, Unit> =
+    eitherAccumulate {
+        // Already validated by fields:
+        // val type by type.bindOrAccumulate()
+        selectionSet.validate().bindNelOrAccumulate()
+    }
+
+context(_: ExecutableDocumentContext)
+fun FragmentDefinition.validate(): EitherNel<ExecutableDocumentValidationError, Unit> =
+    selectionSet.validate()
+
+context(_: ExecutableDocumentContext)
+fun SelectionSet.validate(): EitherNel<ExecutableDocumentValidationError, Unit> = eitherAccumulate {
+    selections.forEach {
+        val res = it.validate()
+        res.bindNelOrAccumulate()
+    }
+}
+
+context(_: ExecutableDocumentContext)
+fun Selection.validate(): EitherNel<ExecutableDocumentValidationError, Unit> =
+    when (this) {
+        is Field -> validate()
+        is FragmentSpread -> validate()
+        is InlineFragment -> validate()
+    }
+
+context(_: ExecutableDocumentContext)
+fun Field.validate(): EitherNel<ExecutableDocumentValidationError, Unit> = eitherAccumulate {
+    definition.bindOrAccumulate()
     // 5.3 https://spec.graphql.org/October2021/#sec-Field-Selections
-    return owner.field(name)?.let { definition ->
-        val type =
-            definition.type.innerType.definition
-                ?: throw IllegalStateException(
-                    "Field $name has unknown inner type ${definition.type.innerType}"
-                )
-        selectionSet?.let {
-            if (type is OutputTypeDefinitionWithFields) it.validate(path, type)
-            else listOf(TypeDoesNotAdmitSelection(path, type))
-        } ?: emptyList()
-        // TODO: Validate arguments
-        // v5.4 https://spec.graphql.org/October2021/#sec-Validation.Arguments
-    } ?: listOf(FieldDoesNotExist(path, owner))
+    selectionSet?.validate()
+    // TODO: Validate arguments
+    // v5.4 https://spec.graphql.org/October2021/#sec-Validation.Arguments
 }
 
 // TODO
-fun FragmentSpread.validateFragmentSpread(): List<ExecutableDefinitionValidationError> = emptyList()
+context(_: ExecutableDocumentContext)
+fun FragmentSpread.validate(): Either<Nothing, Unit> = either {}
 
-context(schema: SchemaDocument)
-fun InlineFragment.validateInlineFragment(
-    parentPath: Path,
-    type: OutputTypeDefinitionWithFields,
-): List<ExecutableDefinitionValidationError> {
-    val actualType = typeCondition?.let { it.definition as OutputTypeDefinitionWithFields } ?: type
-    val segment = "...${typeCondition?.name?.value?.let{" on $it"}}"
-    return selectionSet.validate(parentPath / segment, actualType)
-}
+context(_: ExecutableDocumentContext)
+fun InlineFragment.validate(): EitherNel<ExecutableDocumentValidationError, Unit> =
+    eitherAccumulate {
+        // Why don't use by? Because I can't freely inline type here
+        val type by owner.type.bindOrAccumulate()
+        selectionSet.validate().bindNelOrAccumulate()
+    }
 
 fun <A> (() -> A).runIf(predicate: (A) -> Boolean): A? = this().takeIf(predicate)

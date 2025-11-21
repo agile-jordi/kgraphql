@@ -17,13 +17,13 @@ import com.agilogy.kgraphql.schema.FieldDefinition
 import com.agilogy.kgraphql.schema.InputValueDefinition
 import com.agilogy.kgraphql.schema.InterfaceTypeDefinition
 import com.agilogy.kgraphql.schema.ObjectTypeDefinition
-import com.agilogy.kgraphql.schema.SchemaDocument
+import com.agilogy.kgraphql.schema.SchemaContext
 import com.agilogy.kgraphql.schema.TypeDefinition
 import com.agilogy.kgraphql.schema.definition
 
 // 3.6 Objects https://spec.graphql.org/October2021/#sec-Objects
 // https://spec.graphql.org/September2025/#sec-Objects.Type-Validation
-context(document: SchemaDocument)
+context(ctx: SchemaContext)
 fun ObjectTypeDefinition.validate(): List<ObjectTypeDefinitionValidationError> =
     listOfNotNull(
             // 1. An Object type must define one or more fields. (type level)
@@ -44,14 +44,15 @@ fun ObjectTypeDefinition.validate(): List<ObjectTypeDefinitionValidationError> =
         )
         .flatten()
 
-context(document: SchemaDocument)
+context(ctx: SchemaContext)
 fun ObjectTypeDefinition.validateInterfaceImplementation(
     implementedInterface: NamedType
 ): EitherNel<InterfaceImplementationError, Unit> = either {
     accumulate {
         val implementedInterfaceDefinition =
-            (implementedInterface.definition ?: raise(InterfaceTypeNotFound(implementedInterface)))
-                .let { it as? InterfaceTypeDefinition ?: raise(ExpectedInterfaceType(it)) }
+            implementedInterface.definition.let {
+                it as? InterfaceTypeDefinition ?: raise(ExpectedInterfaceType(it))
+            }
         // 4.1 If implementedType declares it implements any interfaces, type must also declare it
         // implements those interfaces.
         implementedInterfaceDefinition.implementsInterfaces.mapOrAccumulate { interfaceName ->
@@ -67,7 +68,7 @@ fun ObjectTypeDefinition.validateInterfaceImplementation(
 }
 
 // https://spec.graphql.org/September2025/#IsValidImplementation()
-context(document: SchemaDocument)
+context(ctx: SchemaContext)
 fun ObjectTypeDefinition.validateInterfaceFieldImplementation(
     interfaceTypeDefinition: InterfaceTypeDefinition,
     interfaceField: FieldDefinition,
@@ -111,9 +112,9 @@ data class MissingInterfaceField(
 ) : InterfaceImplementationError
 
 // https://spec.graphql.org/September2025/#sec-Objects.Type-Validation
-context(document: SchemaDocument)
+context(ctx: SchemaContext)
 fun FieldDefinition.validate(): List<FieldValidationError> {
-    val typeDefinition = document.type(type.namedType.name)
+    val typeDefinition = ctx.schemaDocument.type(type.namedType.name)
     return listOfNotNull(
             // 2.2. The field must not have a name which begins with the characters "__"
             if (name.value.startsWith("__")) listOf(IllegalFieldNameError(name)) else null,
@@ -159,9 +160,9 @@ data class DuplicateArgumentName(
 ) : FieldValidationError
 
 // https://spec.graphql.org/September2025/#sec-Objects.Type-Validation
-context(document: SchemaDocument)
+context(ctx: SchemaContext)
 fun InputValueDefinition.validate(): List<ArgumentValidationError> {
-    val typeDefinition = document.type(type.namedType.name)
+    val typeDefinition = ctx.schemaDocument.type(type.namedType.name)
     return listOfNotNull(
             // 4.1. The argument must not have a name which begins with the characters "__"
             if (name.value.startsWith("__")) listOf(IllegalArgumentNameError(name)) else null,

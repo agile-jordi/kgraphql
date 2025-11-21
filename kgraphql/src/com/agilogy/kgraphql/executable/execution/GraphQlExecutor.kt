@@ -5,12 +5,14 @@ import arrow.core.EitherNel
 import arrow.core.NonEmptyList
 import arrow.core.getOrElse
 import arrow.core.raise.accumulate
+import arrow.core.raise.context.bindNelOrAccumulate
+import arrow.core.raise.context.bindOrAccumulate
+import arrow.core.raise.context.raise
 import arrow.core.raise.either
 import arrow.core.raise.ensure
 import arrow.core.tail
-import arrow.core.toNonEmptyListOrNull
 import arrow.core.toNonEmptyListOrThrow
-import com.agilogy.arrow.utils.accumulateError
+import com.agilogy.arrow.utils.eitherAccumulate
 import com.agilogy.arrow.utils.toLinkedMap
 import com.agilogy.kgraphql.common.ConstListValue
 import com.agilogy.kgraphql.common.ConstObjectValue
@@ -27,6 +29,7 @@ import com.agilogy.kgraphql.common.Type
 import com.agilogy.kgraphql.common.Value
 import com.agilogy.kgraphql.common.Variable
 import com.agilogy.kgraphql.executable.ExecutableDocument
+import com.agilogy.kgraphql.executable.ExecutableDocumentContext
 import com.agilogy.kgraphql.executable.Field
 import com.agilogy.kgraphql.executable.FragmentSpread
 import com.agilogy.kgraphql.executable.InlineFragment
@@ -40,7 +43,6 @@ import com.agilogy.kgraphql.schema.InterfaceTypeDefinition
 import com.agilogy.kgraphql.schema.ObjectTypeDefinition
 import com.agilogy.kgraphql.schema.PrimitiveTypeDefinition
 import com.agilogy.kgraphql.schema.ScalarTypeDefinition
-import com.agilogy.kgraphql.schema.SchemaDocument
 import com.agilogy.kgraphql.schema.UnionTypeDefinition
 import com.agilogy.kgraphql.schema.defined
 import com.agilogy.kgraphql.schema.definition
@@ -48,30 +50,27 @@ import com.agilogy.kgraphql.schema.definition
 object GraphQlExecutor {
 
     // 6.1 Executing Requests https://spec.graphql.org/October2021/#ExecuteRequest()
-    context(schema: SchemaDocument)
+    context(ctx: ExecutableDocumentContext)
     fun ExecutableDocument.execute(
         operationName: Name? = null,
         variableValues: VariableValues = VariableValues(LinkedHashMap()),
         initialValue: ConstObjectValue,
-    ): EitherNel<GraphQlExecutionError, ConstObjectValue> = either {
-        accumulate {
-            this@execute.validate().toNonEmptyListOrNull()?.let {
-                DocumentValidationErrors(it).accumulateError()
-            }
-            context(this@execute) {
-                val operation by this@execute.getOperation(operationName).bindOrAccumulate()
-                val coercedVariableValues by
-                    coerceVariableValues(operation, variableValues).bindNelOrAccumulate()
-                val res by
-                    when (operation.operationType) {
-                        OperationType.QUERY ->
-                            executeQuery(operation, coercedVariableValues, initialValue)
-                                .bindOrAccumulate()
-                        OperationType.MUTATION -> TODO()
-                        OperationType.SUBSCRIPTION -> TODO()
-                    }
-                res
-            }
+    ): EitherNel<GraphQlExecutionError, ConstObjectValue> = eitherAccumulate {
+        // ?? How can I raise a single error from here?
+        validate().getOrElse { raise(DocumentValidationErrors(it)) }
+        context(this@execute) {
+            val operation by getOperation(operationName).bindOrAccumulate()
+            val coercedVariableValues by
+                coerceVariableValues(operation, variableValues).bindNelOrAccumulate()
+            val res by
+                when (operation.operationType) {
+                    OperationType.QUERY ->
+                        executeQuery(operation, coercedVariableValues, initialValue)
+                            .bindOrAccumulate()
+                    OperationType.MUTATION -> TODO()
+                    OperationType.SUBSCRIPTION -> TODO()
+                }
+            res
         }
     }
 
@@ -101,7 +100,7 @@ object GraphQlExecutor {
      * See
      * [6.1.2 Coercing Variable Values](https://spec.graphql.org/October2021/#CoerceVariableValues())
      */
-    context(schema: SchemaDocument)
+    context(ctx: ExecutableDocumentContext)
     fun coerceVariableValues(
         operation: OperationDefinition,
         variableValues: VariableValues,
@@ -160,21 +159,21 @@ object GraphQlExecutor {
     fun Type.coerce(value: ConstValue): ConstValue = value
 
     // 6.2.1 Query https://spec.graphql.org/October2021/#ExecuteQuery()
-    context(schema: SchemaDocument, document: ExecutableDocument)
+    context(ctx: ExecutableDocumentContext)
     fun executeQuery(
         operation: OperationDefinition,
         variableValues: VariableValues,
         initialValue: ConstObjectValue,
     ): Either<GraphQlExecutionError, ConstObjectValue> = either {
         val queryType: ObjectTypeDefinition =
-            schema.schemaDefinition.query?.typeName?.definition as ObjectTypeDefinition
+            ctx.schemaDocument.schemaDefinition.query?.typeName?.definition as ObjectTypeDefinition
         TypedObjectValue(queryType, initialValue)
             .executeSelectionSet(operation.selectionSet, variableValues)
             .bind()
     }
 
     // 6.3 Executing Selection Sets https://spec.graphql.org/October2021/#ExecuteSelectionSet()
-    context(schema: SchemaDocument, document: ExecutableDocument)
+    context(ctx: ExecutableDocumentContext)
     fun TypedObjectValue.executeSelectionSet(
         selectionSet: SelectionSet,
         variableValues: VariableValues,
@@ -191,7 +190,7 @@ object GraphQlExecutor {
     }
 
     // 6.3.2 Field Collection https://spec.graphql.org/October2021/#CollectFields()
-    context(schema: SchemaDocument, document: ExecutableDocument)
+    context(ctx: ExecutableDocumentContext)
     fun collectFields(
         objectType: ObjectTypeDefinition,
         selectionSet: SelectionSet,
@@ -211,7 +210,7 @@ object GraphQlExecutor {
                             .takeIf { it !in visitedFragments }
                             ?.let {
                                 visitedFragments.add(it)
-                                document.fragment(it)
+                                ctx.doc.fragment(it)
                             }
                             ?.takeIf { doesFragmentTypeApply(objectType, it.typeCondition) }
                             ?.let { fragment ->
@@ -248,19 +247,12 @@ object GraphQlExecutor {
 
     private data class MapEntry<K, V>(override val key: K, override val value: V) : Map.Entry<K, V>
 
-    context(schema: SchemaDocument)
+    context(ctx: ExecutableDocumentContext)
     fun doesFragmentTypeApply(
         objectType: ObjectTypeDefinition,
         fragmentTypeCondition: NamedType?,
     ): Boolean {
-        val fragmentType =
-            fragmentTypeCondition?.let {
-                it.definition
-                    ?: throw IllegalArgumentException(
-                        "Fragment type condition ${fragmentTypeCondition.name} does not exist"
-                    )
-            }
-        return when (fragmentType) {
+        return when (val fragmentType = fragmentTypeCondition?.definition) {
             null -> true
             is ObjectTypeDefinition -> objectType.name == fragmentType.name
             is InterfaceTypeDefinition ->
@@ -275,7 +267,7 @@ object GraphQlExecutor {
     }
 
     // 6.4 Execute Fields https://spec.graphql.org/October2021/#ExecuteField()
-    context(schema: SchemaDocument, document: ExecutableDocument)
+    context(ctx: ExecutableDocumentContext)
     fun TypedObjectValue.executeField(
         field: TypedField,
         otherFields: List<Field>,
@@ -330,7 +322,7 @@ object GraphQlExecutor {
     }
 
     // 6.4.3 Value Completion https://spec.graphql.org/October2021/#CompleteValue()
-    context(schema: SchemaDocument, document: ExecutableDocument)
+    context(ctx: ExecutableDocumentContext)
     fun ConstValue.completeValue(
         fieldType: DefinedType,
         fields: List<Field>,
@@ -379,20 +371,20 @@ object GraphQlExecutor {
 }
 
 // https://spec.graphql.org/October2021/#sec-Input-and-Output-Types
-context(document: SchemaDocument)
+context(ctx: ExecutableDocumentContext)
 val Type.isOutput: Boolean
     get() =
         when (this) {
             is NonNullType -> ofType.isOutput
             is ListType -> ofType.isOutput
-            is NamedType -> document.type(name)?.isOutput ?: false
+            is NamedType -> definition.isOutput
         }
 
-context(document: SchemaDocument)
+context(ctx: ExecutableDocumentContext)
 val Type.isInput: Boolean
     get() =
         when (this) {
             is NonNullType -> ofType.isOutput
             is ListType -> ofType.isOutput
-            is NamedType -> document.type(name)?.isOutput ?: false
+            is NamedType -> definition.isOutput
         }
