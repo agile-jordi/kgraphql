@@ -13,6 +13,7 @@ import com.agilogy.kgraphql.schema.DirectiveDefinition
 import com.agilogy.kgraphql.schema.FieldDefinition
 import com.agilogy.kgraphql.schema.InputValueDefinition
 import com.agilogy.kgraphql.schema.ObjectTypeDefinition
+import com.agilogy.kgraphql.schema.OutputTypeDefinitionWithFields
 import com.agilogy.kgraphql.schema.SchemaContext
 import com.agilogy.kgraphql.schema.SchemaDocument
 import com.agilogy.kgraphql.schema.TypeDefinition
@@ -133,7 +134,7 @@ val HasSelectionSet.type: Either<ExecutableDocumentValidationError, TypeDefiniti
 context(index: ExecutableDocumentContext)
 val Field.definition: Either<ExecutableDocumentValidationError, FieldDefinition>
     get() = either {
-        val ownerType = owner.type.bind() as ObjectTypeDefinition // TODO: Handle errors
+        val ownerType = owner.type.bind() as OutputTypeDefinitionWithFields // TODO: Handle errors
         ownerType.field(name).ensureNotNull(FieldDoesNotExist(path, ownerType.name, name)).bind()
     }
 
