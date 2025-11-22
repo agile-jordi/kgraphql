@@ -1,5 +1,6 @@
 package com.agilogy.kgraphql.executable.validation
 
+import arrow.core.NonEmptyList
 import com.agilogy.kgraphql.common.Name
 import com.agilogy.kgraphql.common.OperationType
 import com.agilogy.kgraphql.common.Path
@@ -29,3 +30,8 @@ data class FieldDoesNotExist(override val path: Path, val typeName: Name, val fi
 
 data class TypeDoesNotAdmitSelection(override val path: Path, val type: TypeDefinition) :
     ExecutableDefinitionValidationError
+
+data class ConflictingMarges(
+    override val path: Path,
+    val conflictingFieldNames: NonEmptyList<Name>,
+) : ExecutableDefinitionValidationError
